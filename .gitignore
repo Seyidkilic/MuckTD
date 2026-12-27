@@ -1,0 +1,24 @@
+# Build output
+bin/
+obj/
+release/
+*.dll
+*.pdb
+*.zip
+
+# IDE and user files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+*.log
+*~
+Thumbs.db
+Desktop.ini
+.DS_Store
