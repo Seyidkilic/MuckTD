@@ -230,7 +230,9 @@ namespace MuckTD
         {
             List<Mob> picks = PickTargets(mobs, 1);
             if (picks.Count == 0) return;
+            // the shell takes a moment, so aim at where the target will be
             Vector3 impact = picks[0].transform.position;
+            if (picks[0].agent != null) impact += TD.XZ(picks[0].agent.velocity) * Mathf.Clamp(Vector3.Distance(Muzzle, impact) / 45f, 0.15f, 0.9f);
             float radius = Def.Splash * (Tier >= 5 ? 1.8f : 1f) + (Tier - 1) * 0.4f;
             float dmg = Damage;
             float delay = Mathf.Clamp(Vector3.Distance(Muzzle, impact) / 45f, 0.15f, 0.9f);

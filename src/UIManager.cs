@@ -501,7 +501,7 @@ namespace MuckTD
         private readonly List<Mob> bosses = new List<Mob>();
         private float nextBossLook;
 
-        /// <summary>Where the boss is while it is far away; at the edge of the screen when it is out of sight.</summary>
+        /// <summary>Where bosses and the last enemies of a wave are while they are far away; at the edge of the screen when out of sight.</summary>
         private void DrawBossMarkers()
         {
             Camera cam = Camera.main;
@@ -510,7 +510,12 @@ namespace MuckTD
             {
                 nextBossLook = Time.unscaledTime + 0.5f;
                 bosses.Clear();
-                foreach (Mob m in TowerManager.Instance.HostileMobs()) if (TowerEntity.IsBoss(m)) bosses.Add(m);
+                bool last = WaveManager.Instance.State == WaveState.Fighting && WaveManager.Instance.EnemiesLeft <= 3;
+                foreach (Mob m in TowerManager.Instance.HostileMobs())
+                {
+                    TDMob td = last ? m.GetComponent<TDMob>() : null;
+                    if (TowerEntity.IsBoss(m) || (td != null && td.IsWaveMob)) bosses.Add(m);
+                }
             }
             float s = stylesScale;
             foreach (Mob m in bosses)
@@ -529,7 +534,7 @@ namespace MuckTD
                 y = Mathf.Clamp(y, 170f * s, Screen.height - 220f * s);
                 Creature c = m.GetComponent<Creature>();
                 string name = c != null && c.Def != null ? c.Def.Name : m.mobType.name;
-                GUI.Label(new Rect(x - 150f * s, y - 32f * s, 300f * s, 22f * s), "<color=#FF7A50><b>" + name.ToUpperInvariant() + "</b></color>  " + Mathf.RoundToInt(d) + " m", centerStyle);
+                GUI.Label(new Rect(x - 150f * s, y - 32f * s, 300f * s, 22f * s), (TowerEntity.IsBoss(m) ? "<color=#FF7A50><b>" : "<color=#FFC46B><b>") + name.ToUpperInvariant() + "</b></color>  " + Mathf.RoundToInt(d) + " m", centerStyle);
                 Bar(new Rect(x - 40f * s, y - 9f * s, 80f * s, 5f * s), m.hitable.hp / (float)Mathf.Max(1, m.hitable.maxHp), new Color(1f, 0.4f, 0.25f), new Color(0f, 0f, 0f, 0.6f));
             }
         }

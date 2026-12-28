@@ -67,10 +67,10 @@ namespace MuckTD
         public static readonly TowerDef[] All =
         {
             new TowerDef { Type = TowerType.Archer, Name = "Archer Guard", Role = "Medium range, reliable single target",
-                EliteText = "Twin arrows + 15% crit (x2.5)", Damage = 16f, Range = 22f, Cooldown = 0.85f, Hp = 450f, CostScale = 1.0f,
+                EliteText = "Twin arrows + 15% crit (x2.5)", Damage = 20f, Range = 22f, Cooldown = 0.85f, Hp = 450f, CostScale = 1.0f,
                 Mode = TargetMode.First, Accent = new Color(1f, 0.75f, 0.35f) },
             new TowerDef { Type = TowerType.Sniper, Name = "Marksman", Role = "Long range, high damage, targets strongest",
-                EliteText = "Double shot + 35% crit (x3)", Damage = 60f, Range = 42f, Cooldown = 1.8f, Hp = 350f, CostScale = 1.25f,
+                EliteText = "Double shot + 35% crit (x3)", Damage = 60f, Range = 40f, Cooldown = 2.15f, Hp = 350f, CostScale = 1.25f,
                 Mode = TargetMode.Strongest, Accent = new Color(0.9f, 0.95f, 1f) },
             new TowerDef { Type = TowerType.Repeater, Name = "Repeater", Role = "Short range, very high fire rate",
                 EliteText = "Triple-target volleys", Damage = 6f, Range = 14f, Cooldown = 0.16f, Hp = 500f, CostScale = 1.1f,

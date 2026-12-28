@@ -6,7 +6,11 @@ All players in a lobby need this version; it does not work together with 1.2.0.
 **New**
 - Choose what a tower shoots at: nearest to the Core, strongest, nearest to the tower, or bosses first. Set it for one tower or for all of its type in the tower panel.
 - A report after every wave: the three towers that did the most, the share of the players, what the Core lost and to whom, towers knocked out, and towers that never hit anything. The last report stays in the panel.
-- A marker shows where a boss is while it is far away, and the display warns of it by name during the day.
+- A marker shows where a boss is while it is far away, and also the last three enemies of a wave, so nobody has to search for them. By day the display names the boss of the coming night.
+
+**Better**
+- Balance: the Archer Guard does a quarter more damage. The Marksman shoots a little slower and not quite as far; it did most of the work of every defense by itself.
+- The Mortar Cannon aims at where its target will be instead of where it was.
 
 **Fixed**
 - Wyverns attacking the Core or a tower climbed higher and higher until nobody could reach them, and the wave never ended.

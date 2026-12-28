@@ -98,6 +98,18 @@ namespace MuckTD
         /// <summary>The report as lines of text, most useful first.</summary>
         public static List<string> Lines()
         {
+            // the screen asks for this several times per frame
+            if (lines != null && linesOf == ShownAt && Time.unscaledTime < linesUntil) return lines;
+            linesOf = ShownAt;
+            linesUntil = Time.unscaledTime + 0.5f;
+            return lines = MakeLines();
+        }
+
+        private static List<string> lines;
+        private static float linesOf, linesUntil;
+
+        private static List<string> MakeLines()
+        {
             List<string> l = new List<string>();
             float total = Mathf.Max(1, Total);
             Dictionary<int, TowerEntity> towers = TowerManager.Instance.Towers;
