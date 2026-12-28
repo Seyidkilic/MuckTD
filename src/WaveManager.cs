@@ -82,6 +82,7 @@ namespace MuckTD
             queue.Clear();
             lanes.Clear();
             plan = null;
+            WaveReport.ResetState();
         }
 
         private void Update()
@@ -118,6 +119,8 @@ namespace MuckTD
             }
 
             TonightSpike = SpikeName(TD.Day);
+            CreatureDef boss = Plugin.NewCreatures.Value ? Creatures.BossOf(TD.Day) : null;
+            if (boss != null) TonightSpike += " - " + boss.Name.ToUpperInvariant();
 
             pruneTimer -= Time.deltaTime;
             if (pruneTimer <= 0f)
@@ -160,6 +163,7 @@ namespace MuckTD
                 {
                     CoreManager.Instance.ServerHeal(Mathf.CeilToInt(CoreManager.Instance.MaxHp * 0.15f));
                 }
+                WaveReport.Finish(WaveDay);
                 string msg = "WAVE " + (WaveDay + 1) + " CLEARED! Core repaired +15%.";
                 UIManager.ShowAlert(msg, new Color(0.5f, 1f, 0.55f), 4f);
                 NetworkSync.SendAlert(0, msg);
@@ -188,7 +192,7 @@ namespace MuckTD
                     if (dead == null) dead = new List<int>();
                     dead.Add(id);
                 }
-                else if (m.transform.position.y < -100f || TD.DistXZ(m.transform.position, core) > maxDist)
+                else if (m.transform.position.y < -100f || m.transform.position.y > core.y + 200f || TD.DistXZ(m.transform.position, core) > maxDist)
                 {
                     // fell out of the world or wandered off: don't let it block the wave from clearing
                     if (stray == null) stray = new List<Mob>();
@@ -229,6 +233,7 @@ namespace MuckTD
             BuildPlan(day);
             foreach (SpawnEntry e in leftovers) queue.Enqueue(e);
             State = WaveState.Spawning;
+            WaveReport.Begin();
             CurrentSpike = plan.Spike;
             spawnTimer = 1.5f;
             string msg = "WAVE " + (day + 1) + " INCOMING" + (plan.Spike.Length > 0 ? "  -  " + plan.Spike : "") + "  (" + queue.Count + " enemies)";

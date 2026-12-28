@@ -28,6 +28,7 @@ namespace MuckTD
         private const int S_TowerList = 32110;
         private const int S_Respawn = 32111;
         private const int S_Ability = 32112;
+        private const int S_Report = 32113;
         private const int C_RespawnRequest = 32152;
         // client -> server
         private const int C_Request = 32150;
@@ -109,6 +110,7 @@ namespace MuckTD
             h[S_TowerList] = p => Safe("TowerList", () => OnTowerList(p));
             h[S_Respawn] = p => Safe("Respawn", () => OnRespawn(p));
             h[S_Ability] = p => Safe("Ability", () => OnAbility(p));
+            h[S_Report] = p => Safe("Report", () => OnReport(p));
         }
 
         public static void RegisterServer()
@@ -259,6 +261,7 @@ namespace MuckTD
             p.Write(t.Hp);
             p.Write(t.MaxHp);
             p.Write(t.Disabled);
+            p.Write((int)t.Mode);
         }
 
         private static void ReadAndSpawnTower(Packet p)
@@ -271,8 +274,9 @@ namespace MuckTD
             int hp = p.ReadInt();
             int max = p.ReadInt();
             bool dis = p.ReadBool();
+            TargetMode mode = (TargetMode)p.ReadInt();
             if (type < 0 || type >= TowerDefs.All.Length) return;
-            TowerManager.Instance.SpawnLocal(id, (TowerType)type, tier, pos, yaw, hp, max, dis);
+            TowerManager.Instance.SpawnLocal(id, (TowerType)type, tier, pos, yaw, hp, max, dis).Mode = mode;
         }
 
         public static void SendTowerSpawn(TowerEntity t)
@@ -295,6 +299,7 @@ namespace MuckTD
                 p.Write(t.Hp);
                 p.Write(t.MaxHp);
                 p.Write(t.Disabled);
+                p.Write((int)t.Mode);
                 ToClients(p);
             }
         }
@@ -405,6 +410,42 @@ namespace MuckTD
                 p.Write(Ascii(text));
                 ToClients(p);
             }
+        }
+
+        public static void SendReport()
+        {
+            if (!TD.IsHost || !HasRemoteClients) return;
+            using (Packet p = new Packet(S_Report))
+            {
+                p.Write(WaveReport.Wave);
+                p.Write(WaveReport.CoreLost);
+                p.Write(Ascii(WaveReport.Worst));
+                p.Write(WaveReport.WorstDamage);
+                p.Write(WaveReport.Fallen);
+                p.Write(WaveReport.ByPlayers);
+                p.Write(WaveReport.ByTower.Count);
+                foreach (KeyValuePair<int, int> t in WaveReport.ByTower)
+                {
+                    p.Write(t.Key);
+                    p.Write(t.Value);
+                }
+                ToClients(p);
+            }
+        }
+
+        private static void OnReport(Packet p)
+        {
+            if (TD.IsHost) return;
+            int wave = p.ReadInt(), lost = p.ReadInt();
+            string worst = p.ReadString();
+            int worstDamage = p.ReadInt(), fallen = p.ReadInt(), players = p.ReadInt(), n = p.ReadInt();
+            Dictionary<int, int> towers = new Dictionary<int, int>();
+            for (int i = 0; i < n; i++)
+            {
+                int id = p.ReadInt();
+                towers[id] = p.ReadInt();
+            }
+            WaveReport.Set(wave, lost, worst, worstDamage, fallen, players, towers);
         }
 
         /// <summary>Host -> all clients: player `id` is alive again at `pos`.</summary>
@@ -570,8 +611,9 @@ namespace MuckTD
                 int hp = p.ReadInt();
                 int max = p.ReadInt();
                 bool dis = p.ReadBool();
+                TargetMode mode = (TargetMode)p.ReadInt();
                 if (type < 0 || type >= TowerDefs.All.Length) continue;
-                TowerManager.Instance.SpawnLocal(id, (TowerType)type, tier, pos, yaw, hp, max, dis);
+                TowerManager.Instance.SpawnLocal(id, (TowerType)type, tier, pos, yaw, hp, max, dis).Mode = mode;
                 keep.Add(id);
             }
             List<int> remove = new List<int>();
@@ -587,8 +629,13 @@ namespace MuckTD
             int hp = p.ReadInt();
             int max = p.ReadInt();
             bool dis = p.ReadBool();
+            TargetMode mode = (TargetMode)p.ReadInt();
             TowerEntity t;
-            if (TowerManager.Instance.Towers.TryGetValue(id, out t) && t != null) t.ApplyUpdate(tier, hp, max, dis);
+            if (TowerManager.Instance.Towers.TryGetValue(id, out t) && t != null)
+            {
+                t.ApplyUpdate(tier, hp, max, dis);
+                t.Mode = mode;
+            }
             else ClientRequestSync();
         }
 

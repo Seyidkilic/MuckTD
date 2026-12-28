@@ -16,6 +16,7 @@ namespace MuckTD
         public int MaxHp;
         public bool Disabled;
         public float Yaw;
+        public TargetMode Mode;
 
         public float AmpDamage;   // received from nearby Amplifiers
         public float AmpRate;
@@ -71,6 +72,7 @@ namespace MuckTD
             MaxHp = maxHp;
             Disabled = disabled;
             Yaw = yaw;
+            Mode = Def.Mode;
             aimDir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
             cooldown = Random.Range(0.2f, 1f);
             BuildVisual();
@@ -180,12 +182,15 @@ namespace MuckTD
         {
             Vector3 core = CoreManager.Instance != null && CoreManager.Instance.Exists ? CoreManager.Instance.Position : transform.position;
             Vector3 me = transform.position;
-            TargetMode mode = Def.Mode;
+            TargetMode mode = Mode;
             List<Mob> sorted = new List<Mob>(mobs);
             sorted.Sort((a, b) =>
             {
                 switch (mode)
                 {
+                    case TargetMode.Boss:
+                        int order = IsBoss(b).CompareTo(IsBoss(a));
+                        return order != 0 ? order : b.hitable.hp.CompareTo(a.hitable.hp);
                     case TargetMode.Strongest: return b.hitable.hp.CompareTo(a.hitable.hp);
                     case TargetMode.Closest: return (a.transform.position - me).sqrMagnitude.CompareTo((b.transform.position - me).sqrMagnitude);
                     default: return TD.DistXZ(a.transform.position, core).CompareTo(TD.DistXZ(b.transform.position, core));
@@ -193,6 +198,13 @@ namespace MuckTD
             });
             if (sorted.Count > count) sorted.RemoveRange(count, sorted.Count - count);
             return sorted;
+        }
+
+        public static bool IsBoss(Mob m)
+        {
+            if (m == null) return false;    // gone within this frame
+            Creature c = m.GetComponent<Creature>();
+            return m.bossType != Mob.BossType.None || m.mobType.boss || (c != null && c.Def != null && c.Def.Boss);
         }
 
         private static Vector3 HitPoint(Mob m)
@@ -209,7 +221,7 @@ namespace MuckTD
                 bool crit = critChance > 0f && Random.value < critChance;
                 float dmg = Damage * (crit ? critMult : 1f);
                 pts.Add(HitPoint(m));
-                TowerManager.Instance.ServerDamageMob(m, dmg, crit ? (int)HitEffect.Crit : (int)HitEffect.Normal);
+                TowerManager.Instance.ServerDamageMob(m, dmg, crit ? (int)HitEffect.Crit : (int)HitEffect.Normal, this);
             }
             TowerManager.Instance.ServerFireFx(this, pts);
         }
@@ -247,7 +259,7 @@ namespace MuckTD
                 {
                     float dist = TD.DistXZ(m.transform.position, pts[i]);
                     float falloff = Mathf.Lerp(1f, 0.5f, Mathf.Clamp01(dist / Mathf.Max(0.1f, r)));
-                    TowerManager.Instance.ServerDamageMob(m, d * falloff, (int)HitEffect.Big);
+                    TowerManager.Instance.ServerDamageMob(m, d * falloff, (int)HitEffect.Big, this);
                 }
             }
         }
@@ -278,7 +290,7 @@ namespace MuckTD
                     float side = (rel - dir * along).magnitude;
                     if (side > width + 0.8f) continue;
                     hit.Add(m);
-                    TowerManager.Instance.ServerDamageMob(m, Damage, (int)HitEffect.Normal);
+                    TowerManager.Instance.ServerDamageMob(m, Damage, (int)HitEffect.Normal, this);
                 }
             }
             TowerManager.Instance.ServerFireFx(this, pts);
@@ -319,7 +331,7 @@ namespace MuckTD
                     freezeList.AddRange(PickTargets(mobs, 1 + Tier));
                 }
             }
-            foreach (Mob m in mobs) TowerManager.Instance.ServerDamageMob(m, Damage, (int)HitEffect.Electro);
+            foreach (Mob m in mobs) TowerManager.Instance.ServerDamageMob(m, Damage, (int)HitEffect.Electro, this);
             TowerManager.Instance.ServerStatus(slowList, slow, slowDur, 0f);
             if (freezeList.Count > 0) TowerManager.Instance.ServerStatus(freezeList, slow, slowDur, freezeDur);
             TowerManager.Instance.ServerFireFx(this, new List<Vector3> { transform.position + Vector3.up * 0.5f, new Vector3(freezePulse ? 1f : 0f, 0f, 0f) });
@@ -336,7 +348,7 @@ namespace MuckTD
                 if (dir.sqrMagnitude < 0.01f) dir = TD.XZ(m.transform.position - transform.position);
                 if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward;
                 dir.Normalize();
-                TowerManager.Instance.ServerDamageMob(m, Damage, (int)HitEffect.Big);
+                TowerManager.Instance.ServerDamageMob(m, Damage, (int)HitEffect.Big, this);
                 if (m != null && m.hitable != null && m.hitable.hp > 0)
                 {
                     TowerManager.Instance.ServerKnockback(m, dir * strength);

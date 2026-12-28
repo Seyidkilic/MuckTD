@@ -303,7 +303,9 @@ namespace MuckTD
                 EnsureStyles();
                 GUI.depth = -50;
                 DrawWorldLabels();
+                DrawBossMarkers();
                 DrawHud();
+                if (!PanelOpen && Time.unscaledTime - WaveReport.ShownAt < 16f) DrawReport();
                 DrawAlert();
                 DrawToasts();
                 if (Placing) DrawPlacingHint();
@@ -496,6 +498,52 @@ namespace MuckTD
             }
         }
 
+        private readonly List<Mob> bosses = new List<Mob>();
+        private float nextBossLook;
+
+        /// <summary>Where the boss is while it is far away; at the edge of the screen when it is out of sight.</summary>
+        private void DrawBossMarkers()
+        {
+            Camera cam = Camera.main;
+            if (cam == null || !WaveManager.Instance.WaveActive) return;
+            if (Time.unscaledTime > nextBossLook)
+            {
+                nextBossLook = Time.unscaledTime + 0.5f;
+                bosses.Clear();
+                foreach (Mob m in TowerManager.Instance.HostileMobs()) if (TowerEntity.IsBoss(m)) bosses.Add(m);
+            }
+            float s = stylesScale;
+            foreach (Mob m in bosses)
+            {
+                if (m == null || m.hitable == null || m.hitable.hp <= 0) continue;
+                float d = Vector3.Distance(cam.transform.position, m.transform.position);
+                if (d < 22f) continue;
+                Vector3 p = cam.WorldToScreenPoint(m.transform.position + Vector3.up * 6f);
+                float x = p.x, y = Screen.height - p.y;
+                if (p.z < 0f)
+                {
+                    x = p.x > Screen.width * 0.5f ? 0f : Screen.width;
+                    y = Screen.height * 0.5f;
+                }
+                x = Mathf.Clamp(x, 110f * s, Screen.width - 110f * s);
+                y = Mathf.Clamp(y, 170f * s, Screen.height - 220f * s);
+                Creature c = m.GetComponent<Creature>();
+                string name = c != null && c.Def != null ? c.Def.Name : m.mobType.name;
+                GUI.Label(new Rect(x - 150f * s, y - 32f * s, 300f * s, 22f * s), "<color=#FF7A50><b>" + name.ToUpperInvariant() + "</b></color>  " + Mathf.RoundToInt(d) + " m", centerStyle);
+                Bar(new Rect(x - 40f * s, y - 9f * s, 80f * s, 5f * s), m.hitable.hp / (float)Mathf.Max(1, m.hitable.maxHp), new Color(1f, 0.4f, 0.25f), new Color(0f, 0f, 0f, 0.6f));
+            }
+        }
+
+        private void DrawReport()
+        {
+            float s = stylesScale, w = 400f * s, line = 23f * s;
+            List<string> l = WaveReport.Lines();
+            float h = 46f * s + l.Count * line, x = Screen.width - w - 20f * s, y = Screen.height * 0.3f;
+            GUI.Box(new Rect(x, y, w, h), GUIContent.none, boxStyle);
+            GUI.Label(new Rect(x + 14f * s, y + 8f * s, w, line), "<b>WAVE " + WaveReport.Wave + " REPORT</b>", headerStyle);
+            for (int i = 0; i < l.Count; i++) GUI.Label(new Rect(x + 14f * s, y + 36f * s + i * line, w - 24f * s, line), l[i], textStyle);
+        }
+
         private void DrawPanel()
         {
             float s = stylesScale;
@@ -569,6 +617,15 @@ namespace MuckTD
                     GUILayout.Label(Items.Describe(rc, true), smallStyle);
                     GUILayout.EndHorizontal();
                 }
+                int dealt;
+                if (WaveReport.ByTower.TryGetValue(t.Id, out dealt)) GUILayout.Label("Last wave: " + dealt.ToString("N0") + " damage (" + Mathf.RoundToInt(100f * dealt / Mathf.Max(1, WaveReport.Total)) + "% of all)", smallStyle);
+                if (TowerDefs.HasModes(t.Type))
+                {
+                    GUILayout.BeginHorizontal();
+                    if (GUILayout.Button("Target: " + TowerDefs.ModeNames[(int)t.Mode], buttonStyle, GUILayout.Width(205f * s))) TowerManager.Instance.RequestTarget(t, (TargetMode)(((int)t.Mode + 1) % TowerDefs.ModeNames.Length), false);
+                    if (GUILayout.Button("Apply to all of this type", buttonStyle, GUILayout.Width(172f * s))) TowerManager.Instance.RequestTarget(t, t.Mode, true);
+                    GUILayout.EndHorizontal();
+                }
                 if (GUILayout.Button("Demolish (no refund)", buttonStyle, GUILayout.Width(210f * s))) TowerManager.Instance.RequestDemolish(t);
             }
 
@@ -588,6 +645,14 @@ namespace MuckTD
                 GUILayout.Label("Aura " + Plugin.AuraRadius.Value.ToString("0") + "m: +" + Plugin.AuraRegenPerSecond.Value.ToString("0") + " HP/s (+1% max), x" + Plugin.AuraDamageMultiplier.Value.ToString("0.00") + " damage.  Emergency Break: " + (core.BreakUsed ? "<color=#FF8844>USED</color>" : "<color=#66E0FF>READY</color>"), smallStyle);
             }
             else GUILayout.Label("Not placed yet.", smallStyle);
+
+            // ---- the last wave
+            if (WaveReport.Wave > 0)
+            {
+                GUILayout.Space(6f * s);
+                GUILayout.Label("WAVE " + WaveReport.Wave + " REPORT", headerStyle);
+                foreach (string line in WaveReport.Lines()) GUILayout.Label(line, smallStyle);
+            }
 
             // ---- waves
             GUILayout.Space(6f * s);

@@ -829,14 +829,14 @@ namespace MuckTD
 
         private void HurtStructures(Vector3 p, float radius, float factor)
         {
-            HurtStructures(p, radius, Mathf.Max(1, Mathf.RoundToInt(td.ComputeStructureDamage() * factor)));
+            HurtStructures(p, radius, Mathf.Max(1, Mathf.RoundToInt(td.ComputeStructureDamage() * factor)), Def.Name);
         }
 
-        private static void HurtStructures(Vector3 p, float radius, int damage)
+        private static void HurtStructures(Vector3 p, float radius, int damage, string by = null)
         {
             foreach (int id in TowerManager.Instance.Towers.Where(kv => kv.Value != null && TD.DistXZ(kv.Value.transform.position, p) <= radius + TowerDefs.TowerRadius).Select(kv => kv.Key).ToList())
                 TowerManager.Instance.ServerDamageTower(id, damage);
-            if (AbilitiesHitCore && TD.DistXZ(CoreManager.Instance.Position, p) <= radius + CoreManager.CoreRadius) CoreManager.Instance.ServerDamage(damage);
+            if (AbilitiesHitCore && TD.DistXZ(CoreManager.Instance.Position, p) <= radius + CoreManager.CoreRadius) CoreManager.Instance.ServerDamage(damage, by);
         }
 
         private void Summon(CreatureKind kind, int count, Vector3 around, float spread)

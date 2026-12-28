@@ -229,7 +229,7 @@ namespace MuckTD
             }
             Vector3 surface = SurfacePoint(p);
             EnsureProxy();
-            proxy.position = new Vector3(surface.x, p.y + 0.4f, surface.z);
+            proxy.position = new Vector3(surface.x, TargetHeight(p.y), surface.z);
             mob.target = proxy;
             mob.targetPlayerId = -1;
             SetTargetCode(code);
@@ -242,6 +242,12 @@ namespace MuckTD
             if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward;
             dir.Normalize();
             return structPos + dir * (structRadius + 0.3f);
+        }
+
+        /// <summary>Walkers aim at their own height. Flyers keep a distance above their target, so for them it has to stand on the ground or they climb for ever.</summary>
+        private float TargetHeight(float own)
+        {
+            return mob is MobFlying ? structPos.y + 1.5f : own + 0.4f;
         }
 
         private void EnsureProxy()
@@ -309,7 +315,7 @@ namespace MuckTD
             if (proxy != null && mob.target == proxy)
             {
                 Vector3 s = SurfacePoint(transform.position);
-                proxy.position = new Vector3(s.x, transform.position.y + 0.4f, s.z);
+                proxy.position = new Vector3(s.x, TargetHeight(transform.position.y), s.z);
             }
 
             // Fallback: some mob types never satisfy the vanilla attack-angle check against a static
@@ -365,7 +371,7 @@ namespace MuckTD
             if (surfaceDist > reach) yield break;
 
             int dmg = ComputeStructureDamage();
-            if (code == CodeCore) CoreManager.Instance.ServerDamage(dmg);
+            if (code == CodeCore) CoreManager.Instance.ServerDamage(dmg, CreatureDef != null ? CreatureDef.Name : mob.mobType.name);
             else TowerManager.Instance.ServerDamageTower(code, dmg);
         }
 

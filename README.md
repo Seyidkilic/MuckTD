@@ -10,6 +10,8 @@ Works alone and in multiplayer. **Every player in the lobby needs the mod, in th
 - If you die while the Core stands, you respawn next to it after a few seconds and keep your items.
 - The first time the Core falls, its shield breaks: the wave is wiped out, the Core is restored and you get extra time to prepare. The second time, the game is over.
 - Towers cost materials and go up to tier 5. A tower that loses all its HP stops working until you repair it.
+- Look at a tower and open the panel to choose its targets: nearest to the Core, strongest, nearest to the tower, or bosses first.
+- After each wave a report shows which towers did the work, what hurt the Core and which towers never hit anything.
 
 | Key | Action |
 | --- | --- |

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.0
+All players in a lobby need this version; it does not work together with 1.2.0.
+
+**New**
+- Choose what a tower shoots at: nearest to the Core, strongest, nearest to the tower, or bosses first. Set it for one tower or for all of its type in the tower panel.
+- A report after every wave: the three towers that did the most, the share of the players, what the Core lost and to whom, towers knocked out, and towers that never hit anything. The last report stays in the panel.
+- A marker shows where a boss is while it is far away, and the display warns of it by name during the day.
+
+**Fixed**
+- Wyverns attacking the Core or a tower climbed higher and higher until nobody could reach them, and the wave never ended.
+- Errors when somebody hit something while another player was still loading.
+- An error when a creature died in the moment it appeared.
+
 ## 1.2.0
 All players in a lobby need this version.
 

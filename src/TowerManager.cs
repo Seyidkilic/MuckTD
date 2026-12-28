@@ -10,7 +10,8 @@ namespace MuckTD
         Upgrade = 1,
         Repair = 2,
         Demolish = 3,
-        RepairCore = 4
+        RepairCore = 4,
+        Target = 5      // type is the new mode, yaw 1 = every tower of this kind
     }
 
     /// <summary>
@@ -199,6 +200,11 @@ namespace MuckTD
             Submit(TowerAction.Demolish, new List<Cost>(), (int)t.Type, t.Id, t.transform.position, 0f);
         }
 
+        public void RequestTarget(TowerEntity t, TargetMode mode, bool all)
+        {
+            if (t != null) Submit(TowerAction.Target, new List<Cost>(), (int)mode, t.Id, t.transform.position, all ? 1f : 0f);
+        }
+
         public void RequestRepairCore()
         {
             CoreManager core = CoreManager.Instance;
@@ -288,6 +294,17 @@ namespace MuckTD
                     NetworkSync.SendTowerUpdate(t);
                     return null;
                 }
+                case TowerAction.Target:
+                {
+                    if (type < 0 || type >= TowerDefs.ModeNames.Length || !TowerDefs.HasModes(t.Type)) return "This tower has no targets to choose";
+                    foreach (TowerEntity o in Towers.Values)
+                    {
+                        if (o == null || (o != t && (yaw < 0.5f || o.Type != t.Type))) continue;
+                        o.Mode = (TargetMode)type;
+                        NetworkSync.SendTowerUpdate(o);
+                    }
+                    return null;
+                }
                 case TowerAction.Demolish:
                 {
                     RemoveLocal(t.Id);
@@ -329,6 +346,7 @@ namespace MuckTD
             if (hp <= 0)
             {
                 t.ApplyUpdate(t.Tier, 0, t.MaxHp, true);
+                WaveReport.TowerDown();
                 NetworkSync.SendTowerUpdate(t);
                 string msg = t.Def.Name + " (T" + t.Tier + ") was DISABLED - repair it in the tower panel!";
                 UIManager.ShowToast(msg, true);
@@ -340,7 +358,7 @@ namespace MuckTD
         }
 
         /// <summary>Host: tower damage to a mob, mirroring vanilla ServerHandle.PlayerDamageMob without player-only side effects.</summary>
-        public void ServerDamageMob(Mob m, float rawDamage, int hitEffect)
+        public void ServerDamageMob(Mob m, float rawDamage, int hitEffect, TowerEntity source = null)
         {
             if (!TD.IsHost || m == null) return;
             HitableMob h = m.hitable as HitableMob;
@@ -349,6 +367,7 @@ namespace MuckTD
             int mobId = m.GetId();
             int dealt = GameManager.instance.CalculateDamage(rawDamage, m.mobType.defense, 0f, m.mobType.sharpDefense);
             if (dealt < 1) dealt = 1;
+            WaveReport.Hit(source, Mathf.Min(dealt, h.hp));
             int newHp = h.hp - dealt;
             if (newHp > h.maxHp) newHp = h.maxHp;
             Vector3 pos = m.transform.position + Vector3.up * 1.2f;
@@ -377,6 +396,7 @@ namespace MuckTD
         {
             try
             {
+                WaveReport.TowerHit = true;
                 h.hp = h.Damage(newHp, TD.MyId, hitEffect, pos);
             }
             catch (Exception e)
@@ -387,6 +407,10 @@ namespace MuckTD
                 {
                     try { h.OnKill(Vector3.up); } catch { }
                 }
+            }
+            finally
+            {
+                WaveReport.TowerHit = false;
             }
         }
 

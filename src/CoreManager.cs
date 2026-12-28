@@ -125,9 +125,10 @@ namespace MuckTD
             Plugin.Log.LogInfo("Core placed at " + pos + " hp " + Hp + "/" + MaxHp);
         }
 
-        public void ServerDamage(int dmg)
+        public void ServerDamage(int dmg, string by = null)
         {
             if (!TD.IsHost || !Exists || GameOverTriggered || dmg <= 0) return;
+            WaveReport.CoreHit(by, Mathf.Min(dmg, Hp));
             Hp -= dmg;
             LastDamageTime = Time.time;
             if (Hp <= 0)

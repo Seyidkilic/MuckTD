@@ -21,7 +21,8 @@ namespace MuckTD
     {
         First,      // closest to the Core
         Strongest,  // highest current HP
-        Closest     // closest to the tower
+        Closest,    // closest to the tower
+        Boss        // bosses, then the strongest
     }
 
     public class TowerDef
@@ -58,6 +59,10 @@ namespace MuckTD
     {
         public const int MaxTier = 5;
         public const float TowerRadius = 1.0f;
+        public static readonly string[] ModeNames = { "Nearest to the Core", "Strongest", "Nearest to the tower", "Bosses first" };
+
+        /// <summary>Repulsors hit everything around them and Amplifiers nothing, so there is nothing to choose.</summary>
+        public static bool HasModes(TowerType t) { return t != TowerType.Repulsor && t != TowerType.Amplifier; }
 
         public static readonly TowerDef[] All =
         {
