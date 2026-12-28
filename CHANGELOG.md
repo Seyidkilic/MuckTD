@@ -7,6 +7,7 @@ All players in a lobby need this version; it does not work together with 1.2.0.
 - Choose what a tower shoots at: nearest to the Core, strongest, nearest to the tower, or bosses first. Set it for one tower or for all of its type in the tower panel.
 - A report after every wave: the three towers that did the most, the share of the players, what the Core lost and to whom, towers knocked out, and towers that never hit anything. The last report stays in the panel.
 - A marker shows where a boss is while it is far away, and also the last three enemies of a wave, so nobody has to search for them. By day the display names the boss of the coming night.
+- By day, orange arrows around the Core show where the next wave will come from (can be switched off: `Looks / ShowEnemyPaths`). A line tells new players when they can build their first tower.
 
 **Better**
 - Balance: the Archer Guard does a quarter more damage. The Marksman shoots a little slower and not quite as far; it did most of the work of every defense by itself.

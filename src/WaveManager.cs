@@ -39,6 +39,10 @@ namespace MuckTD
         private readonly HashSet<int> aliveWave = new HashSet<int>();
         private readonly Queue<SpawnEntry> queue = new Queue<SpawnEntry>();
         private readonly List<Vector3> lanes = new List<Vector3>();
+        private int lanesDay = -1;
+        private Vector3 lanesCore;
+        /// <summary>Where the enemies of the coming (or running) wave get close to the Core. Known on every machine.</summary>
+        public readonly List<Vector3> Entries = new List<Vector3>();
         private WavePlan plan;
         private float spawnTimer;
         private float pruneTimer;
@@ -81,6 +85,8 @@ namespace MuckTD
             aliveWave.Clear();
             queue.Clear();
             lanes.Clear();
+            lanesDay = -1;
+            Entries.Clear();
             plan = null;
             WaveReport.ResetState();
         }
@@ -117,6 +123,8 @@ namespace MuckTD
                     NetworkSync.MarkStateDirty();
                 }
             }
+
+            if (!WaveActive && TD.Playing && DayCycle.time < 0.5f && CoreManager.Instance != null && CoreManager.Instance.Exists) PlanLanes(TD.Day, false);
 
             TonightSpike = SpikeName(TD.Day);
             CreatureDef boss = Plugin.NewCreatures.Value ? Creatures.BossOf(TD.Day) : null;
@@ -355,7 +363,7 @@ namespace MuckTD
             }
             foreach (SpawnEntry e in entries) queue.Enqueue(e);
 
-            BuildLanes(day);
+            PlanLanes(day, true);
         }
 
         /// <summary>Replaces part of the wave with the creatures unlocked so far. A creature's first night always has some.</summary>
@@ -463,6 +471,47 @@ namespace MuckTD
                 if (r <= 0f) return pool[i];
             }
             return pool[pool.Count - 1];
+        }
+
+        /// <summary>The ways of a night are chosen in the morning, so that players can see them and build there.</summary>
+        private void PlanLanes(int day, bool starting)
+        {
+            Vector3 core = CoreManager.Instance != null ? CoreManager.Instance.Position : Vector3.zero;
+            if (lanesDay == day && (core - lanesCore).sqrMagnitude < 1f && (lanes.Count > 0 || !starting)) return;
+            BuildLanes(day);
+            lanesDay = day;
+            lanesCore = core;
+            Entries.Clear();
+            foreach (Vector3 lane in lanes)
+            {
+                Vector3 e = Entry(lane, core);
+                if (Entries.All(o => TD.DistXZ(o, e) > 8f)) Entries.Add(e);
+            }
+            NetworkSync.MarkStateDirty();
+        }
+
+        /// <summary>The point where the way from a lane comes within reach of the Core.</summary>
+        private static Vector3 Entry(Vector3 lane, Vector3 core)
+        {
+            float reach = Mathf.Min(Plugin.AuraRadius.Value + 5f, TD.DistXZ(lane, core) * 0.6f);
+            NavMeshHit end;
+            NavMeshPath path = new NavMeshPath();
+            if (NavMesh.SamplePosition(core, out end, 15f, NavMesh.AllAreas) && NavMesh.CalculatePath(lane, end.position, NavMesh.AllAreas, path))
+            {
+                Vector3[] c = path.corners;
+                for (int i = c.Length - 1; i > 0; i--)
+                {
+                    float near = TD.DistXZ(c[i], core), far = TD.DistXZ(c[i - 1], core);
+                    if (near > reach || far < reach) continue;
+                    for (float k = 0f; k <= 1f; k += 0.05f)
+                    {
+                        Vector3 p = Vector3.Lerp(c[i], c[i - 1], k);
+                        if (TD.DistXZ(p, core) >= reach) return p;
+                    }
+                    return c[i - 1];
+                }
+            }
+            return core + TD.XZ(lane - core).normalized * reach;
         }
 
         private void BuildLanes(int day)

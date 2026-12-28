@@ -247,6 +247,8 @@ namespace MuckTD
                 p.Write(TowerManager.Instance != null ? TowerManager.Instance.Towers.Count : 0);
                 p.Write(Plugin.FreeBuildForTesting.Value);
                 p.Write(Plugin.KeepInventory.Value);
+                p.Write(w.Entries.Count);
+                foreach (Vector3 e in w.Entries) p.Write(e);
                 ToClients(p);
             }
         }
@@ -578,6 +580,14 @@ namespace MuckTD
             int towerCount = p.ReadInt();
             HostFreeBuild = p.ReadBool();
             HostKeepInventory = p.ReadBool();
+            int entries = Mathf.Clamp(p.ReadInt(), 0, 16);
+            List<Vector3> ways = new List<Vector3>(entries);
+            for (int i = 0; i < entries; i++) ways.Add(p.ReadVector3());
+            if (WaveManager.Instance != null)
+            {
+                WaveManager.Instance.Entries.Clear();
+                WaveManager.Instance.Entries.AddRange(ways);
+            }
 
             if (CoreManager.Instance != null) CoreManager.Instance.ClientApplyState(exists, pos, hp, max, brk, over);
             if (WaveManager.Instance != null) WaveManager.Instance.ClientApplyState(state, waveDay, left, spike, tonight, paused, prep);

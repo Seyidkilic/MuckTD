@@ -44,6 +44,7 @@ namespace MuckTD
         // Waves
         internal static ConfigEntry<bool> NewCreatures;
         // Looks
+        internal static ConfigEntry<bool> ShowEnemyPaths;
         internal static ConfigEntry<float> EffectDensity;
         internal static ConfigEntry<float> CreatureVolume;
         internal static ConfigEntry<bool> CreatureShadows;
@@ -122,6 +123,7 @@ namespace MuckTD
             KeepInventory = Config.Bind("Respawn", "KeepInventory", true, "Players who respawn at the Core keep their items and armor. The HOST's setting applies to everyone. false = items drop where they died, as in the base game.");
 
             NewCreatures = Config.Bind("Waves", "NewCreatures", true, "HOST: MuckTD's own creatures and milestone bosses join the waves. false = only the base game's mobs.");
+            ShowEnemyPaths = Config.Bind("Looks", "ShowEnemyPaths", true, "By day, arrows around the Core show where the next wave will come from.");
             EffectDensity = Config.Bind("Looks", "EffectDensity", 1f, "Amount of particles, 0 to 2. Lowered automatically while the game runs below 50 FPS.");
             CreatureVolume = Config.Bind("Looks", "CreatureVolume", 0.7f, "Loudness of MuckTD's own creature sounds, 0 to 1 (on top of the game's volume setting).");
             CreatureShadows = Config.Bind("Looks", "CreatureShadows", true, "Small creatures near you cast shadows. Bosses always do.");

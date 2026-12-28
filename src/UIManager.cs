@@ -91,6 +91,7 @@ namespace MuckTD
             try
             {
                 Vfx.Tick();
+                WaveGuide.Tick();
                 if (!TD.Active || !TD.InGame || GameManager.state == GameManager.GameState.GameOver)
                 {
                     if (PanelOpen) ClosePanel();
@@ -411,6 +412,12 @@ namespace MuckTD
             if (core.LocalInAura)
             {
                 GUI.Label(new Rect(cx, cy, cw, lineH), "<color=#7CFFA0><b>CORE AURA</b>  +" + Plugin.AuraRegenPerSecond.Value.ToString("0") + " HP/s (+1%)   x" + Plugin.AuraDamageMultiplier.Value.ToString("0.00") + " damage</color>", centerStyle);
+            }
+
+            if (!active && wave.State != WaveState.Over && !PanelOpen && !Placing && WaveGuide.FirstTowerHint)
+            {
+                GUI.Label(new Rect(x - 200f * s, y + h + 4f * s, w + 400f * s, 26f * s), "<color=#FFD27A><b>Press [" + Plugin.KeyTogglePanel.Value + "] to build your first tower</b>" + (Plugin.ShowEnemyPaths.Value ? " - enemies come along the orange arrows" : "") + "</color>", centerStyle);
+                return;
             }
 
             // small hint under the HUD
