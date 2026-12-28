@@ -32,20 +32,22 @@ Works alone and in multiplayer. **Every player in the lobby needs the mod, in th
 
 ## New creatures
 
+Every creature is made for this mod: its own model, animations, attacks, effects and sounds.
+
 | Creature | From day | Watch out |
 | --- | --- | --- |
-| Ember Mite | 2 | Runs at your towers and explodes |
-| Gloop | 3 | Splits into three when it dies |
-| Siege Beetle | 6 | Armored, ignores you and rams towers |
-| Moss Shaman | 7 | Heals the wave around it |
-| Hex Wraith | 9 | Curses a tower so it stops firing |
+| Fusepot | 2 | A cracked pot full of fire. Runs at your towers and bursts |
+| Totterstack | 3 | Three gourd imps on each other's shoulders. Falls apart into three when beaten |
+| Tollback | 6 | A hermit living in a temple bell. Armored, ignores you and rings its bell against towers |
+| Spindle Mender | 7 | A haunted bobbin with needle arms. Stitches up the wave around it |
+| Inkheron | 9 | A bird of living ink. Spits from afar and blots out towers so they stop firing |
 
 | Boss | Day | Watch out |
 | --- | --- | --- |
-| Grove Titan | 5 | Its stomp hits every tower around it |
-| Frost Matriarch | 10 | Freezes towers and hatches broodlings |
-| Forge Tyrant | 15 | Calls molten rock onto your towers |
-| Void Herald | 20 | Blinks toward the Core and opens rifts |
+| Hollowhorn | 5 | A giant stag of roots. Its hooves raise thorns under every tower around it |
+| Rime Mother | 10 | An ancient ice nautilus. Freezes towers and hatches rimelings |
+| Old Caldera | 15 | A toad with a volcano on its back. Rains lava on your towers |
+| The Eclipse | 20 | A dead sun with six hands. Blinks toward the Core and tears the sky open |
 
 After day 20 the bosses return in the same order every five days.
 
@@ -55,10 +57,10 @@ Use a mod manager, or install BepInEx for Muck and copy `plugins/MuckTD.dll` int
 
 ## Settings
 
-Start the game once, then edit the mod's file in `BepInEx/config`. You can change the keys, wave size, tower and Core strength, whether items are kept on death, and whether the new creatures appear. The host's game rules count for everyone.
+Start the game once, then edit the mod's file in `BepInEx/config`. You can change the keys, wave size, tower and Core strength, whether items are kept on death, whether the new creatures appear, and how many particles, sounds and shadows they make. Particles are reduced by themselves when the game runs below 50 FPS. The host's game rules count for everyone.
 
 ## Building from source
 
-`dotnet build -c Release` builds the DLL and copies it into the game's plugins folder. If Muck is not in the default Steam folder, set `MuckDir` in `MuckTD.csproj`. `package.ps1` makes the Thunderstore zip. The models are made by the scripts in `Art` (Blender 5.3 and Unity 2019.4.19f1); the finished bundle is already in `Assets`.
+`dotnet build -c Release` builds the DLL and copies it into the game's plugins folder. If Muck is not in the default Steam folder, set `MuckDir` in `MuckTD.csproj`. `package.ps1` makes the Thunderstore zip. Models, textures and sounds are made by the scripts in `Art` (Blender 5.3, Python and Unity 2019.4.19f1); the finished bundle is already in `Assets`.
 
 Made by Kyzanaa.

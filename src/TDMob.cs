@@ -24,6 +24,7 @@ namespace MuckTD
         public float SlowMult = 1f;
         public float SlowUntil;
         public float FreezeUntil;
+        public float RootedUntil;           // a creature standing still while it appears or uses an ability
 
         public int TargetCode = CodeNone;   // host: current structure target, -2 core, >=0 tower id
         private int sentCode = int.MinValue;
@@ -114,7 +115,7 @@ namespace MuckTD
             float mult = WaveSpeedMult;
             if (Time.time < SlowUntil) mult *= SlowMult;
             else SlowMult = 1f;
-            float desired = frozen ? 0f : baseSpeed * mult;
+            float desired = frozen || Time.time < RootedUntil ? 0f : baseSpeed * mult;
             if (Mathf.Abs(desired - lastAppliedSpeed) > 0.01f)
             {
                 mob.agent.speed = desired;
@@ -136,9 +137,13 @@ namespace MuckTD
                     h = Mathf.Clamp(c.bounds.size.y, 1f, 8f);
                     w = Mathf.Clamp(Mathf.Max(c.bounds.size.x, c.bounds.size.z), 1f, 6f);
                 }
-                iceFx = Fx.Prim(PrimitiveType.Cube, transform, Vector3.zero, Vector3.one, Fx.AlphaMat(new Color(0.55f, 0.9f, 1f, 0.45f)));
-                iceFx.transform.SetParent(null, true);
-                iceFx.transform.localScale = new Vector3(w * 1.1f, h * 1.05f, w * 1.1f);
+                CreatureDef cd = CreatureDef;
+                if (cd != null)
+                {
+                    h = cd.Height * cd.Scale;
+                    w = cd.Radius * cd.Scale * 2f;
+                }
+                iceFx = Fx.IceCluster(w * 0.62f, h * 0.75f);
             }
             if (iceFx != null)
             {
@@ -149,7 +154,7 @@ namespace MuckTD
                 }
                 else
                 {
-                    iceFx.transform.position = transform.position + Vector3.up * (iceFx.transform.localScale.y * 0.5f);
+                    iceFx.transform.position = transform.position;
                 }
             }
             if (mob.animator != null)
@@ -183,7 +188,7 @@ namespace MuckTD
             float coreDist = TD.DistXZ(p, core.Position);
             srv.Invoke("SyncFindNextPosition", coreDist < 45f ? 0.6f : 1.5f);
 
-            if ((mob.IsAttacking() && mob.stopOnAttack) || mob.knocked || !mob.ready || Frozen) return Vector3.zero;
+            if ((mob.IsAttacking() && mob.stopOnAttack) || mob.knocked || !mob.ready || Frozen || Time.time < RootedUntil) return Vector3.zero;
 
             // 1) players close by pull aggro (vanilla-like behaviour)
             PlayerManager bestPlayer = null;
@@ -309,7 +314,7 @@ namespace MuckTD
 
             // Fallback: some mob types never satisfy the vanilla attack-angle check against a static
             // structure; if a mob is in contact and idle for a while, force a melee swing.
-            if (Frozen || mob.IsAttacking() || mob.attackAnimations == null) return;
+            if (Frozen || Time.time < RootedUntil || mob.IsAttacking() || mob.attackAnimations == null) return;
             if (CreatureDef != null && CreatureDef.NoMelee) return;
             int melee = mob.attackAnimations.Length - mob.nRangedAttacks;
             if (melee <= 0) return;
@@ -336,7 +341,8 @@ namespace MuckTD
         {
             bool ranged = mob.nRangedAttacks > 0 && mob.attackAnimations != null && animIdx >= mob.attackAnimations.Length - mob.nRangedAttacks;
             float animLen = mob.attackTimes != null && animIdx >= 0 && animIdx < mob.attackTimes.Length ? mob.attackTimes[animIdx] : 0.8f;
-            yield return new WaitForSeconds(Mathf.Clamp(animLen * 0.45f, 0.2f, 1.2f));
+            float own = CreatureDef != null ? creature.HitDelay(animIdx) : -1f;
+            yield return new WaitForSeconds(own >= 0f ? own : Mathf.Clamp(animLen * 0.45f, 0.2f, 1.2f));
             if (mob == null || mob.hitable == null || mob.hitable.hp <= 0 || Frozen) yield break;
             if (CoreManager.Instance == null || !CoreManager.Instance.Exists) yield break;
 

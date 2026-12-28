@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using UnityEditor;
 using UnityEngine;
@@ -17,12 +18,14 @@ public static class BuildBundle
     {
         Directory.CreateDirectory(Prefabs);
         AssetDatabase.Refresh();
+        KeepFog();
         ImportTextures();
+        ImportSounds();
         Material material = CreateMaterial();
-        var assets = new List<string>();
+        var assets = new List<string> { "Assets/TDPalette.mat", "Assets/Shaders/Particle.shader", "Assets/Shaders/Chunk.shader" };
         var report = new StringBuilder();
         foreach (string file in Directory.GetFiles(Models, "*.fbx")) assets.Add(CreatePrefab(file.Replace('\\', '/'), material, report));
-        foreach (string file in Directory.GetFiles(Models, "*_icon.png")) assets.Add(file.Replace('\\', '/'));
+        foreach (string file in Directory.GetFiles(Models, "fx_*.png").Concat(Directory.GetFiles(Models, "snd_*.wav"))) assets.Add(file.Replace('\\', '/'));
         AssetDatabase.SaveAssets();
 
         Directory.CreateDirectory("Out");
@@ -34,31 +37,52 @@ public static class BuildBundle
         if (manifest == null) EditorApplication.Exit(1);
     }
 
+    /// <summary>This project has no scene with fog, so Unity would leave the fog versions out of our shaders.</summary>
+    private static void KeepFog()
+    {
+        var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset")[0]);
+        settings.FindProperty("m_FogStripping").intValue = 1;
+        foreach (string mode in new[] { "m_FogKeepLinear", "m_FogKeepExp", "m_FogKeepExp2" }) settings.FindProperty(mode).boolValue = true;
+        settings.ApplyModifiedPropertiesWithoutUndo();
+        AssetDatabase.SaveAssets();
+    }
+
     private static void ImportTextures()
     {
         foreach (string file in Directory.GetFiles(Models, "*.png"))
         {
             var importer = (TextureImporter)AssetImporter.GetAtPath(file.Replace('\\', '/'));
-            bool icon = file.EndsWith("_icon.png");
-            importer.textureType = icon ? TextureImporterType.Sprite : TextureImporterType.Default;
-            importer.mipmapEnabled = false;
-            importer.isReadable = icon;
-            importer.alphaIsTransparency = icon;
-            importer.filterMode = icon ? FilterMode.Bilinear : FilterMode.Point;
-            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            bool effect = Path.GetFileName(file).StartsWith("fx_");
+            importer.mipmapEnabled = effect;
+            importer.alphaIsTransparency = effect;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.filterMode = FilterMode.Bilinear;
+            importer.npotScale = TextureImporterNPOTScale.None;
+            importer.textureCompression = effect ? TextureImporterCompression.Compressed : TextureImporterCompression.Uncompressed;
+            importer.SaveAndReimport();
+        }
+    }
+
+    private static void ImportSounds()
+    {
+        foreach (string file in Directory.GetFiles(Models, "*.wav"))
+        {
+            var importer = (AudioImporter)AssetImporter.GetAtPath(file.Replace('\\', '/'));
+            importer.forceToMono = true;
+            AudioImporterSampleSettings settings = importer.defaultSampleSettings;
+            settings.loadType = AudioClipLoadType.DecompressOnLoad;
+            settings.compressionFormat = AudioCompressionFormat.Vorbis;
+            settings.quality = 0.6f;
+            importer.defaultSampleSettings = settings;
             importer.SaveAndReimport();
         }
     }
 
     private static Material CreateMaterial()
     {
-        var material = new Material(Shader.Find("Standard")) { name = "TDPalette", enableInstancing = true };
+        var material = new Material(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/Creature.shader")) { name = "TDPalette" };
         material.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(Models + "/td_palette.png");
-        material.SetTexture("_EmissionMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Models + "/td_glow.png"));
-        material.SetColor("_EmissionColor", Color.white * 1.2f);
-        material.EnableKeyword("_EMISSION");
-        material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
-        material.SetFloat("_Glossiness", 0.15f);
+        material.SetTexture("_GlowTex", AssetDatabase.LoadAssetAtPath<Texture2D>(Models + "/td_glow.png"));
         AssetDatabase.CreateAsset(material, "Assets/TDPalette.mat");
         return material;
     }
@@ -93,7 +117,14 @@ public static class BuildBundle
         var model = (GameObject)Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(file), root.transform);
         model.name = "Model";
         foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true)) renderer.sharedMaterial = material;
-        foreach (SkinnedMeshRenderer skin in root.GetComponentsInChildren<SkinnedMeshRenderer>(true)) skin.updateWhenOffscreen = true;
+        foreach (SkinnedMeshRenderer skin in root.GetComponentsInChildren<SkinnedMeshRenderer>(true)) 
+        {
+            skin.updateWhenOffscreen = false;
+            Bounds wide = skin.localBounds;
+            wide.Expand(wide.size * 0.8f);
+            skin.localBounds = wide;
+            skin.quality = SkinQuality.Bone2;
+        }
         foreach (MeshFilter filter in root.GetComponentsInChildren<MeshFilter>(true))
         {
             if (!filter.name.EndsWith("_col") && !(filter.sharedMesh != null && filter.sharedMesh.name.EndsWith("_col"))) continue;
@@ -143,7 +174,8 @@ public static class BuildBundle
             foreach (Renderer renderer in prefab.GetComponentsInChildren<Renderer>(true)) if (renderer.sharedMaterial == null || renderer.sharedMaterial.mainTexture == null) missing++;
             foreach (MeshCollider collider in prefab.GetComponentsInChildren<MeshCollider>(true)) if (collider.sharedMesh == null || !collider.sharedMesh.isReadable) missing++;
         }
-        report.Append("VERIFY prefabs ").Append(prefabs.Length).Append(" sprites ").Append(bundle.LoadAllAssets<Sprite>().Length)
+        report.Append("VERIFY prefabs ").Append(prefabs.Length).Append(" textures ").Append(bundle.LoadAllAssets<Texture2D>().Length).Append(" sounds ").Append(bundle.LoadAllAssets<AudioClip>().Length)
+            .Append(" shaders ").Append(bundle.LoadAllAssets<Shader>().Count(x => x.isSupported))
             .Append(" clips ").Append(clips).Append(" missing references ").Append(missing).Append('\n');
         bundle.Unload(true);
     }

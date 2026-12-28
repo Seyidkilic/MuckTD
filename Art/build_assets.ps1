@@ -1,4 +1,5 @@
-# Rebuilds Assets/mucktdbundle from the Blender script. Needs Blender and Unity 2019.4.19f1 (the game's version).
+# Rebuilds Assets/mucktdbundle: models (Blender), effect textures and sounds (Python with numpy and Pillow), shaders (Unity).
+# Needs Unity 2019.4.19f1, the game's version.
 param(
     [string]$Blender = "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe",
     [string]$Unity = "C:\Program Files\Unity\Hub\Editor\2019.4.19f1\Editor\Unity.exe",
@@ -9,10 +10,13 @@ $ErrorActionPreference = "Stop"
 $art = $PSScriptRoot
 $project = Join-Path $Work "project"
 $models = Join-Path $project "Assets\Models"
-foreach ($folder in $models, "$project\Assets\Editor", "$project\Packages", "$project\ProjectSettings", "$project\Out") { New-Item -ItemType Directory -Force $folder | Out-Null }
+foreach ($folder in $models, "$project\Assets\Editor", "$project\Assets\Shaders", "$project\Packages", "$project\ProjectSettings", "$project\Out") { New-Item -ItemType Directory -Force $folder | Out-Null }
 Set-Content "$project\ProjectSettings\ProjectVersion.txt" "m_EditorVersion: 2019.4.19f1" -Encoding ascii
-Set-Content "$project\Packages\manifest.json" '{"dependencies":{"com.unity.modules.animation":"1.0.0","com.unity.modules.assetbundle":"1.0.0","com.unity.modules.physics":"1.0.0","com.unity.modules.imageconversion":"1.0.0"}}' -Encoding ascii
+Set-Content "$project\Packages\manifest.json" '{"dependencies":{"com.unity.modules.animation":"1.0.0","com.unity.modules.audio":"1.0.0","com.unity.modules.assetbundle":"1.0.0","com.unity.modules.physics":"1.0.0","com.unity.modules.imageconversion":"1.0.0"}}' -Encoding ascii
 Copy-Item "$art\unity\Editor\BuildBundle.cs" "$project\Assets\Editor\BuildBundle.cs" -Force
+Copy-Item "$art\unity\Shaders\*" "$project\Assets\Shaders" -Force
+python "$art\fx\make_textures.py" $models
+python "$art\fx\make_sounds.py" $models
 
 # Three Blender processes, a third of the models each.
 $jobs = foreach ($part in "0/3", "1/3", "2/3") {

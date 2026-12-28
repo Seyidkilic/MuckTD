@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -23,6 +23,7 @@ namespace MuckTD
         private float cooldown;
         private float hexedUntil;
         private GameObject hexFx;
+        private bool hexIce;
         private int pulseCount;
         private Transform visual;
         private Transform head;
@@ -97,7 +98,8 @@ namespace MuckTD
             }
             if (hexFx != null)
             {
-                hexFx.transform.Rotate(0f, 140f * Time.deltaTime, 0f);
+                if (!hexIce && UnityEngine.Random.value < 9f * Time.deltaTime * Vfx.Share(transform.position))
+                    Vfx.Emit(Vfx.K.Drop, transform.position + new Vector3(UnityEngine.Random.Range(-1.4f, 1.4f), 3f, UnityEngine.Random.Range(-1.4f, 1.4f)), Vector3.zero, 0.3f, new Color(0.10f, 0.05f, 0.22f), 0.9f);
                 if (!Hexed) { Destroy(hexFx); hexFx = null; }
             }
             if (TD.IsHost && TD.Active && TD.Playing && !Disabled && !Hexed) ServerTick();
@@ -113,17 +115,24 @@ namespace MuckTD
         {
             hexedUntil = Mathf.Max(hexedUntil, Time.time + seconds);
             if (hexFx != null) Destroy(hexFx);
-            hexFx = new GameObject("Hex");
-            hexFx.transform.SetParent(transform, false);
-            Color c = ice ? new Color(0.55f, 0.92f, 1f) : new Color(0.75f, 0.3f, 1f);
-            Fx.Prim(ice ? PrimitiveType.Cube : PrimitiveType.Sphere, hexFx.transform, Vector3.up * 2.2f, new Vector3(3f, 4.6f, 3f), Fx.AlphaMat(new Color(c.r, c.g, c.b, 0.28f)));
-            for (int i = 0; i < 4; i++)
+            hexIce = ice;
+            if (ice)
             {
-                Quaternion q = Quaternion.Euler(0f, i * 90f, 0f);
-                GameObject shard = Fx.Prim(PrimitiveType.Cube, hexFx.transform, q * new Vector3(2f, 2.4f + 0.5f * (i % 2), 0f), new Vector3(0.3f, 0.75f, 0.3f), Fx.Mat(c, 0.5f));
-                shard.transform.localRotation = q * Quaternion.Euler(35f, 0f, 35f);
+                hexFx = Fx.IceCluster(1.9f, 3.6f);
+                hexFx.transform.SetParent(transform, false);
+                Vfx.Spray(Vfx.K.Flake, transform.position + Vector3.up * 2f, 16, 5f, 0.4f, new Color(0.55f, 0.92f, 1f), Color.white, 0.9f, 2f);
+                return;
             }
-            Fx.Sparks(transform.position + Vector3.up * 2.5f, c, 16, 5f, 0.22f);
+            // a thick coat of ink over the top, running down the sides
+            hexFx = new GameObject("Ink");
+            hexFx.transform.SetParent(transform, false);
+            Material ink = Fx.Mat(new Color(0.10f, 0.05f, 0.22f), 0.5f);
+            Fx.MeshPart(Vfx.Rock(), hexFx.transform, Vector3.up * 3.4f, new Vector3(2.9f, 1.7f, 2.9f), ink);
+            for (int i = 0; i < 7; i++)
+            {
+                float a = i * Mathf.PI * 2f / 7f, drop = 0.9f + 0.75f * ((i * 3) % 4);
+                Fx.MeshPart(Vfx.Rock(), hexFx.transform, new Vector3(Mathf.Cos(a) * 1.25f, 3.1f - drop * 0.5f, Mathf.Sin(a) * 1.25f), new Vector3(0.55f, drop, 0.55f), ink);
+            }
         }
 
         private void RecomputeAmp()

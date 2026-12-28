@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -90,6 +90,7 @@ namespace MuckTD
         {
             try
             {
+                Vfx.Tick();
                 if (!TD.Active || !TD.InGame || GameManager.state == GameManager.GameState.GameOver)
                 {
                     if (PanelOpen) ClosePanel();

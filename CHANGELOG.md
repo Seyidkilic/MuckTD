@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.0
+All players in a lobby need this version.
+
+**New**
+- All nine creatures were redesigned from scratch and renamed: Fusepot, Totterstack, Tollback, Spindle Mender and Inkheron, and the bosses Hollowhorn, Rime Mother, Old Caldera and The Eclipse.
+- They no longer borrow anything from the game's mobs. Each has its own walk, attacks, arrival and death, and its own hit effects and sounds. Bosses have two attacks and one or two abilities.
+- Creatures flash, flinch and lose pieces of clay, bell metal, wood, ink or ice when hit, and burn away when they die.
+- New effects for abilities: roots and ice breaking out of the ground, lava bombs from the crater, ink over blinded towers, ice around frozen ones, healing threads.
+- Settings for particles, creature sounds and shadows (`Looks`).
+
+**Better**
+- A crowd of 70 creatures now costs less than the same number of base game mobs. Particles are reduced by themselves when the frame rate drops.
+
 ## 1.1.0
 All players in a lobby need this version; it does not work together with 1.0.0.
 

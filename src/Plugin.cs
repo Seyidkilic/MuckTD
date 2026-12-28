@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using BepInEx;
 using BepInEx.Configuration;
@@ -14,7 +14,7 @@ namespace MuckTD
     {
         public const string Guid = "com.mucktd.towerdefense";
         public const string Name = "MuckTD";
-        public const string Version = "1.1.0";
+        public const string Version = "1.2.0";
 
         internal static ManualLogSource Log;
         internal static Harmony Harmony;
@@ -43,6 +43,10 @@ namespace MuckTD
         internal static ConfigEntry<bool> KeepInventory;
         // Waves
         internal static ConfigEntry<bool> NewCreatures;
+        // Looks
+        internal static ConfigEntry<float> EffectDensity;
+        internal static ConfigEntry<float> CreatureVolume;
+        internal static ConfigEntry<bool> CreatureShadows;
         internal static ConfigEntry<float> WaveSizeMultiplier;
         internal static ConfigEntry<int> MaxAliveWaveMobs;
         internal static ConfigEntry<float> SpawnRadius;
@@ -118,6 +122,9 @@ namespace MuckTD
             KeepInventory = Config.Bind("Respawn", "KeepInventory", true, "Players who respawn at the Core keep their items and armor. The HOST's setting applies to everyone. false = items drop where they died, as in the base game.");
 
             NewCreatures = Config.Bind("Waves", "NewCreatures", true, "HOST: MuckTD's own creatures and milestone bosses join the waves. false = only the base game's mobs.");
+            EffectDensity = Config.Bind("Looks", "EffectDensity", 1f, "Amount of particles, 0 to 2. Lowered automatically while the game runs below 50 FPS.");
+            CreatureVolume = Config.Bind("Looks", "CreatureVolume", 0.7f, "Loudness of MuckTD's own creature sounds, 0 to 1 (on top of the game's volume setting).");
+            CreatureShadows = Config.Bind("Looks", "CreatureShadows", true, "Small creatures near you cast shadows. Bosses always do.");
             WaveSizeMultiplier = Config.Bind("Waves", "WaveSizeMultiplier", 1f, "Global multiplier on wave mob counts.");
             MaxAliveWaveMobs = Config.Bind("Waves", "MaxAliveWaveMobs", 70, "Cap of simultaneously alive wave mobs (performance). Extra mobs queue up.");
             SpawnRadius = Config.Bind("Waves", "SpawnRadius", 85f, "Distance from the Core where wave lanes spawn.");

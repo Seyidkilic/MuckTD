@@ -181,61 +181,58 @@ namespace MuckTD
 
         public static void Burst(Vector3 pos, float radius, Color c, float life)
         {
-            GameObject go = Prim(PrimitiveType.Sphere, null, pos, Vector3.one * 0.3f, AlphaMat(c));
-            FxRunner r = go.AddComponent<FxRunner>();
-            r.kind = FxRunner.Kind.Burst;
-            r.life = life;
-            r.radius = radius;
-            r.color = c;
+            Color hot = Color.Lerp(new Color(c.r, c.g, c.b, 1f), Color.white, 0.25f);
+            Vfx.Explosion(pos, radius * 0.7f, hot, new Color(c.r, c.g, c.b, 1f), radius >= 2.5f ? 0.5f : 0f);
         }
 
-        /// <summary>Glowing low-poly splinters flying apart.</summary>
+        /// <summary>Splinters and glowing sparks flying apart.</summary>
         public static void Sparks(Vector3 pos, Color c, int count, float speed, float size)
         {
-            GameObject go = new GameObject("TDSparks");
-            go.SetActive(false);
-            go.transform.position = pos;
-            ParticleSystem ps = go.AddComponent<ParticleSystem>();
-            ParticleSystem.MainModule main = ps.main;
-            main.loop = false;
-            main.duration = 1f;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.9f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(speed * 0.4f, speed);
-            main.startSize = new ParticleSystem.MinMaxCurve(size * 0.5f, size);
-            main.startRotation3D = true;
-            main.startRotationX = main.startRotationY = main.startRotationZ = new ParticleSystem.MinMaxCurve(0f, 6.28f);
-            main.gravityModifier = 1.6f;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.stopAction = ParticleSystemStopAction.Destroy;
-            ParticleSystem.EmissionModule emission = ps.emission;
-            emission.rateOverTime = 0f;
-            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)count) });
-            ParticleSystem.ShapeModule shape = ps.shape;
-            shape.shapeType = ParticleSystemShapeType.Sphere;
-            shape.radius = 0.4f;
-            ParticleSystem.SizeOverLifetimeModule shrink = ps.sizeOverLifetime;
-            shrink.enabled = true;
-            shrink.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0f));
-            ParticleSystemRenderer r = go.GetComponent<ParticleSystemRenderer>();
-            r.renderMode = ParticleSystemRenderMode.Mesh;
-            r.mesh = CubeMesh();
-            r.sharedMaterial = Mat(c, 1.6f);
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            go.SetActive(true);
-            ps.Play();
+            Vfx.Spray(Vfx.K.Chunk, pos, count / 2, speed, size, new Color(c.r * 0.6f, c.g * 0.6f, c.b * 0.6f, 0.3f), new Color(c.r, c.g, c.b, 0.9f), 0.8f, speed * 0.4f, 0.4f);
+            Vfx.Spray(Vfx.K.Spark, pos, count, speed * 1.3f, size * 0.45f, c, Color.white, 0.5f, speed * 0.3f, 0.3f);
         }
 
-        private static Mesh cubeMesh;
-
-        private static Mesh CubeMesh()
+        /// <summary>Glowing thread from a point to something that moves.</summary>
+        public static void Thread(Vector3 from, Transform to, float height, Color c, float life)
         {
-            if (cubeMesh == null)
+            LineRenderer lr = NewLine(null, 14, 0.13f, c);
+            if (Vfx.TrailMaterial != null) lr.sharedMaterial = Vfx.TrailMaterial;
+            FxRunner r = lr.gameObject.AddComponent<FxRunner>();
+            r.kind = FxRunner.Kind.Thread;
+            r.life = life;
+            r.color = c;
+            r.line = lr;
+            r.from = from;
+            r.target = to;
+            r.radius = height;
+        }
+
+        public static GameObject MeshPart(Mesh mesh, Transform parent, Vector3 pos, Vector3 scale, Material m)
+        {
+            GameObject go = new GameObject("Part");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            go.transform.localScale = scale;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            MeshRenderer r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = m;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return go;
+        }
+
+        /// <summary>Ice that has grown around something frozen.</summary>
+        public static GameObject IceCluster(float radius, float height)
+        {
+            GameObject go = new GameObject("Ice");
+            Material ice = Mat(new Color(0.55f, 0.86f, 1f), 0.35f);
+            for (int i = 0; i < 8; i++)
             {
-                GameObject g = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                cubeMesh = g.GetComponent<MeshFilter>().sharedMesh;
-                Object.Destroy(g);
+                float a = i * Mathf.PI / 4f + Random.Range(-0.25f, 0.25f), h = height * Random.Range(0.45f, 1f);
+                Vector3 d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                GameObject part = MeshPart(Vfx.Spike(), go.transform, d * radius, new Vector3(radius * 0.7f, h, radius * 0.7f), ice);
+                part.transform.localRotation = Quaternion.AngleAxis(Random.Range(4f, 22f), Vector3.Cross(Vector3.up, d)) * Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
             }
-            return cubeMesh;
+            return go;
         }
 
         /// <summary>Ring on the ground that closes in until an area attack lands.</summary>
@@ -254,29 +251,17 @@ namespace MuckTD
             r.radius = radius;
         }
 
-        /// <summary>Rock falling from the sky, arriving after the given time.</summary>
-        public static void Meteor(Vector3 target, Color c, float seconds)
+        /// <summary>Root or ice thorn shooting out of the ground.</summary>
+        public static void Spike(Vector3 pos, Color c, float height, float seconds, float delay = 0f)
         {
-            GameObject go = Prim(PrimitiveType.Sphere, null, target + new Vector3(14f, 60f, 6f), Vector3.one * 2.2f, Mat(new Color(0.25f, 0.12f, 0.08f)));
-            Prim(PrimitiveType.Cube, go.transform, Vector3.zero, Vector3.one * 0.78f, Mat(c, 3f)).transform.localRotation = Quaternion.Euler(35f, 20f, 45f);
-            FxRunner r = go.AddComponent<FxRunner>();
-            r.kind = FxRunner.Kind.Fall;
-            r.life = seconds;
-            r.from = go.transform.position;
-            r.to = target;
-            r.color = c;
-        }
-
-        /// <summary>Root or ice spike shooting out of the ground.</summary>
-        public static void Spike(Vector3 pos, Color c, float height, float seconds)
-        {
-            GameObject go = Prim(PrimitiveType.Cube, null, pos, new Vector3(0.7f, height, 0.7f), Mat(c, 0.7f));
-            go.transform.rotation = Quaternion.Euler(Random.Range(-22f, 22f), Random.Range(0f, 360f), Random.Range(-22f, 22f));
+            GameObject go = MeshPart(Vfx.Spike(), null, pos, Vector3.zero, Mat(c, 0.25f));
+            go.transform.rotation = Quaternion.Euler(Random.Range(-24f, 24f), Random.Range(0f, 360f), Random.Range(-24f, 24f));
             FxRunner r = go.AddComponent<FxRunner>();
             r.kind = FxRunner.Kind.Spike;
             r.life = seconds;
             r.center = pos;
             r.radius = height;
+            r.t = -delay;
         }
 
         public static void Lob(Vector3 from, Vector3 to, Color c, float time, float burstRadius)
@@ -302,7 +287,7 @@ namespace MuckTD
 
     internal class FxRunner : MonoBehaviour
     {
-        public enum Kind { FadeLine, Ring, Burst, Lob, Closing, Fall, Spike }
+        public enum Kind { FadeLine, Ring, Lob, Closing, Spike, Thread }
 
         public Kind kind;
         public float life = 0.2f;
@@ -311,7 +296,8 @@ namespace MuckTD
         public Color color;
         public Vector3 center, from, to;
         public LineRenderer line;
-        private float t;
+        public Transform target;
+        public float t;
 
         private void Update()
         {
@@ -343,22 +329,26 @@ namespace MuckTD
                     Fx.SetCircle(line, center, Mathf.Max(0.2f, radius * (1f - k)), true);
                     break;
                 }
-                case Kind.Fall:
-                {
-                    transform.position = Vector3.Lerp(from, to, k * k);
-                    transform.Rotate(260f * Time.deltaTime, 90f * Time.deltaTime, 0f);
-                    break;
-                }
                 case Kind.Spike:
                 {
-                    float up = k < 0.15f ? k / 0.15f : 1f - Mathf.Clamp01((k - 0.6f) / 0.4f);
-                    transform.localScale = new Vector3(0.7f * up, radius, 0.7f * up);
-                    transform.position = center + transform.up * (radius * (up - 0.6f) * 0.8f);
+                    float up = k < 0.15f ? k / 0.15f : 1f - Mathf.Clamp01((k - 0.65f) / 0.35f);
+                    transform.localScale = new Vector3(radius * 0.42f, radius * up, radius * 0.42f) * (up > 0f ? 1f : 0f);
                     break;
                 }
-                case Kind.Burst:
+                case Kind.Thread:
                 {
-                    transform.localScale = Vector3.one * Mathf.Lerp(0.3f, radius * 2f, Mathf.Sqrt(k));
+                    if (target == null) break;
+                    Vector3 end = target.position + Vector3.up * radius, side = Vector3.Cross(end - from, Vector3.up).normalized;
+                    Color c = color;
+                    c.a = color.a * Mathf.Clamp01((1f - k) * 2f);
+                    line.startColor = c;
+                    line.endColor = Color.Lerp(c, new Color(1f, 1f, 1f, c.a), 0.6f);
+                    float reach = Mathf.Clamp01(k * 3.5f);
+                    for (int i = 0; i < line.positionCount; i++)
+                    {
+                        float u = i / (float)(line.positionCount - 1) * reach, loose = Mathf.Sin(u * Mathf.PI) * (1f - k);
+                        line.SetPosition(i, Vector3.Lerp(from, end, u) + Vector3.up * (loose * 1.4f) + side * (Mathf.Sin(u * 15f + Time.time * 16f) * 0.45f * loose));
+                    }
                     break;
                 }
                 case Kind.Lob:
