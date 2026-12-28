@@ -60,7 +60,7 @@ Use a mod manager, or install BepInEx for Muck and copy `plugins/MuckTD.dll` int
 
 ## Settings
 
-Start the game once, then edit the mod's file in `BepInEx/config`. You can change the keys, wave size, tower and Core strength, whether items are kept on death, whether the new creatures appear, and how many particles, sounds and shadows they make. Particles are reduced by themselves when the game runs below 50 FPS. The host's game rules count for everyone.
+Start the game once, then edit the mod's file in `BepInEx/config`. You can change the keys, wave size, tower and Core strength, whether items are kept on death, whether the new creatures and the orange arrows appear, and how many particles, sounds and shadows they make. Particles are reduced by themselves when the game runs below 50 FPS. The host's game rules count for everyone.
 
 ## Building from source
 
