@@ -2,7 +2,7 @@
 
 A tower defense mode for Muck. An **Ancient Core** stands in the middle of the island, and every night a wave comes for it. Gather by day, build towers, and keep the Core alive.
 
-Works alone and in multiplayer. **Every player in the lobby needs the mod, in the same version.** The mode runs in Survival games.
+Works alone and in multiplayer, also together with the PvP mod [MuckEllo](https://github.com/Seyidkilic/MuckEllo). **Every player in the lobby needs the mod, in the same version.** The mode runs in Survival games.
 
 ## How it works
 
