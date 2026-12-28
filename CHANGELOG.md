@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1
+**Fixed**
+- From the second match on without restarting Muck, the shop showed "?" instead of items, purchases gave nothing and selling gave no refund.
+
 ## 1.3.0
 All players in a lobby need this version; it does not work together with 1.2.0.
 

@@ -14,7 +14,7 @@ namespace MuckTD
     {
         public const string Guid = "com.mucktd.towerdefense";
         public const string Name = "MuckTD";
-        public const string Version = "1.3.0";
+        public const string Version = "1.3.1";
 
         internal static ManualLogSource Log;
         internal static Harmony Harmony;
@@ -62,6 +62,7 @@ namespace MuckTD
         private void Awake()
         {
             Log = Logger;
+            ItemManagerRepair.Init();
             BindConfig();
 
             Harmony = new Harmony(Guid);
