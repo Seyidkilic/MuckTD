@@ -222,8 +222,11 @@ namespace MuckTD
 
         private void StartWave(int day)
         {
+            // enemies of an unfinished wave that have not spawned yet join the new one instead of vanishing
+            List<SpawnEntry> leftovers = new List<SpawnEntry>(queue);
             WaveDay = day;
             BuildPlan(day);
+            foreach (SpawnEntry e in leftovers) queue.Enqueue(e);
             State = WaveState.Spawning;
             CurrentSpike = plan.Spike;
             spawnTimer = 1.5f;
@@ -524,7 +527,15 @@ namespace MuckTD
             DayCycle.time = time;
         }
 
-        /// <summary>Host: Skip Day / Call Next Wave. Day phase -> tonight's wave now; night -> next day's wave now.</summary>
+        public bool WaveActive
+        {
+            get { return State == WaveState.Spawning || State == WaveState.Fighting; }
+        }
+
+        /// <summary>
+        /// Host: Call Next Wave. Day phase -> tonight's wave now; cleared night -> next day's wave now.
+        /// Refused while a wave is running: calling the next one would discard enemies that have not spawned yet.
+        /// </summary>
         public void ServerSkip()
         {
             if (!TD.IsHost || !TD.Active || !TD.Playing) return;
@@ -534,6 +545,11 @@ namespace MuckTD
                 return;
             }
             if (CoreManager.Instance.GameOverTriggered) return;
+            if (WaveActive)
+            {
+                UIManager.ShowToast("Clear the current wave first (" + EnemiesLeft + " enemies left).", true);
+                return;
+            }
             float tt = DayCycle.totalTime;
             if (DayCycle.time < 0.5f) SetClock(Mathf.Floor(tt) + 0.502f, 0.502f);
             else SetClock(Mathf.Floor(tt) + 1.502f, 0.502f);
@@ -545,7 +561,10 @@ namespace MuckTD
             NetworkSync.BroadcastState();
         }
 
-        /// <summary>Host: first Core breach. Purge the active wave, jump to next morning and freeze the clock for extra prep.</summary>
+        /// <summary>
+        /// Host: first Core breach. Purge the active wave and freeze the clock for extra prep. Only a breach during
+        /// tonight's own wave jumps to the next morning; a daytime breach (stragglers) must not swallow tonight's wave.
+        /// </summary>
         public void ServerEmergencyBreak()
         {
             queue.Clear();
@@ -561,8 +580,7 @@ namespace MuckTD
             }
             State = WaveState.Cleared;
             EnemiesLeft = 0;
-            float tt = DayCycle.totalTime;
-            SetClock(Mathf.Floor(tt) + 1.0f, 0.0f);
+            if (IsNight && WaveDay >= TD.Day) SetClock(Mathf.Floor(DayCycle.totalTime) + 1.0f, 0.0f);
             ClockPaused = true;
             PrepPauseLeft = Mathf.Max(0f, Plugin.ExtraPrepSeconds.Value);
             NetworkSync.MarkStateDirty();

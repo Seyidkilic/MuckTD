@@ -33,6 +33,7 @@ namespace MuckTD
         private const int C_RequestSync = 32151;
 
         public static bool HostFreeBuild;
+        public static bool HostKeepInventory = true;
         private static bool stateDirty;
         private static float lastSyncRequest = -100f;
         private static readonly Dictionary<int, TagInfo> pendingTags = new Dictionary<int, TagInfo>();
@@ -240,6 +241,7 @@ namespace MuckTD
                 p.Write(DayCycle.totalTime);
                 p.Write(TowerManager.Instance != null ? TowerManager.Instance.Towers.Count : 0);
                 p.Write(Plugin.FreeBuildForTesting.Value);
+                p.Write(Plugin.KeepInventory.Value);
                 ToClients(p);
             }
         }
@@ -418,7 +420,7 @@ namespace MuckTD
 
         // ================================================================ client -> host
 
-        public static void ClientSendRequest(int requestId, TowerAction action, int type, int towerId, Vector3 pos, float yaw)
+        public static void ClientSendRequest(int requestId, TowerAction action, int type, int towerId, Vector3 pos, float yaw, int expectedTier)
         {
             using (Packet p = new Packet(C_Request))
             {
@@ -428,6 +430,7 @@ namespace MuckTD
                 p.Write(towerId);
                 p.Write(pos);
                 p.Write(yaw);
+                p.Write(expectedTier);
                 ToServer(p);
             }
         }
@@ -453,7 +456,8 @@ namespace MuckTD
             int towerId = p.ReadInt();
             Vector3 pos = p.ReadVector3();
             float yaw = p.ReadFloat();
-            string reason = TowerManager.Instance.ServerHandleRequest(from, action, type, towerId, pos, yaw);
+            int expectedTier = p.ReadInt();
+            string reason = TowerManager.Instance.ServerHandleRequest(from, action, type, towerId, pos, yaw, expectedTier);
             SendResult(from, rid, reason == null, reason);
         }
 
@@ -493,6 +497,7 @@ namespace MuckTD
             float total = p.ReadFloat();
             int towerCount = p.ReadInt();
             HostFreeBuild = p.ReadBool();
+            HostKeepInventory = p.ReadBool();
 
             if (CoreManager.Instance != null) CoreManager.Instance.ClientApplyState(exists, pos, hp, max, brk, over);
             if (WaveManager.Instance != null) WaveManager.Instance.ClientApplyState(state, waveDay, left, spike, tonight, paused, prep);

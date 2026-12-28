@@ -40,6 +40,7 @@ namespace MuckTD
         // Respawn
         internal static ConfigEntry<bool> EnableCoreRespawn;
         internal static ConfigEntry<float> RespawnSeconds;
+        internal static ConfigEntry<bool> KeepInventory;
         // Waves
         internal static ConfigEntry<float> WaveSizeMultiplier;
         internal static ConfigEntry<int> MaxAliveWaveMobs;
@@ -111,6 +112,7 @@ namespace MuckTD
 
             EnableCoreRespawn = Config.Bind("Respawn", "EnableCoreRespawn", true, "While the Ancient Core stands, dead players respawn next to it and all-players-dead does NOT end the game. Game Over only comes from the Core being destroyed after its Emergency Break.");
             RespawnSeconds = Config.Bind("Respawn", "RespawnSeconds", 5f, "Seconds of death camera before respawning at the Core (minimum 1).");
+            KeepInventory = Config.Bind("Respawn", "KeepInventory", true, "Players who respawn at the Core keep their items and armor. The HOST's setting applies to everyone. false = items drop where they died, as in the base game.");
 
             WaveSizeMultiplier = Config.Bind("Waves", "WaveSizeMultiplier", 1f, "Global multiplier on wave mob counts.");
             MaxAliveWaveMobs = Config.Bind("Waves", "MaxAliveWaveMobs", 70, "Cap of simultaneously alive wave mobs (performance). Extra mobs queue up.");

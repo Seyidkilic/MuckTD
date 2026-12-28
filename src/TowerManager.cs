@@ -180,7 +180,7 @@ namespace MuckTD
             List<Cost> cost = TowerDefs.TierCost(t.Type, t.Tier + 1);
             List<Cost> paid = Items.Pay(cost);
             if (paid == null) { UIManager.ShowToast("Not enough materials: " + Items.Describe(cost, false), true); return; }
-            Submit(TowerAction.Upgrade, paid, (int)t.Type, t.Id, t.transform.position, 0f);
+            Submit(TowerAction.Upgrade, paid, (int)t.Type, t.Id, t.transform.position, 0f, t.Tier);
         }
 
         public void RequestRepair(TowerEntity t)
@@ -210,11 +210,11 @@ namespace MuckTD
             Submit(TowerAction.RepairCore, paid, 0, -1, core.Position, 0f);
         }
 
-        private void Submit(TowerAction action, List<Cost> paid, int type, int towerId, Vector3 pos, float yaw)
+        private void Submit(TowerAction action, List<Cost> paid, int type, int towerId, Vector3 pos, float yaw, int expectedTier = 0)
         {
             if (TD.IsHost)
             {
-                string reason = ServerHandleRequest(TD.MyId, action, type, towerId, pos, yaw);
+                string reason = ServerHandleRequest(TD.MyId, action, type, towerId, pos, yaw, expectedTier);
                 if (reason != null)
                 {
                     Items.Refund(paid);
@@ -224,7 +224,7 @@ namespace MuckTD
             }
             int rid = nextRequestId++;
             pendingRequests[rid] = paid;
-            NetworkSync.ClientSendRequest(rid, action, type, towerId, pos, yaw);
+            NetworkSync.ClientSendRequest(rid, action, type, towerId, pos, yaw, expectedTier);
         }
 
         public void ClientOnResult(int requestId, bool ok, string reason)
@@ -240,8 +240,12 @@ namespace MuckTD
 
         // ================================================================ host authority
 
-        /// <summary>Applies a request on the host. Returns null on success, else the rejection reason.</summary>
-        public string ServerHandleRequest(int fromClient, TowerAction action, int type, int towerId, Vector3 pos, float yaw)
+        /// <summary>
+        /// Applies a request on the host. Returns null on success, else the rejection reason.
+        /// expectedTier is the tier the player saw (and paid for) when upgrading; if someone else upgraded the tower in the
+        /// meantime the request is rejected and refunded instead of granting a more expensive tier for the old price.
+        /// </summary>
+        public string ServerHandleRequest(int fromClient, TowerAction action, int type, int towerId, Vector3 pos, float yaw, int expectedTier)
         {
             if (!TD.IsHost) return "Not host";
             if (!TD.Active || !TD.Playing) return "Game not running";
@@ -266,6 +270,7 @@ namespace MuckTD
                 }
                 case TowerAction.Upgrade:
                 {
+                    if (t.Tier != expectedTier) return "Tower was already upgraded";
                     if (t.Tier >= TowerDefs.MaxTier) return "Already max tier";
                     if (t.Disabled) return "Repair the tower first";
                     int newTier = t.Tier + 1;

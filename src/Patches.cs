@@ -158,6 +158,70 @@ namespace MuckTD
         }
     }
 
+    /// <summary>
+    /// Keep items and armor when the death leads to a Core respawn. Vanilla drops every cell inside PlayerDied, so the
+    /// cells are emptied before it runs and filled again afterwards.
+    /// </summary>
+    [HarmonyPatch(typeof(PlayerStatus), "PlayerDied")]
+    internal static class Patch_KeepInventory
+    {
+        internal class Saved
+        {
+            public InventoryItem[] Cells;
+            public InventoryItem Mouse;
+            public int[] Armor;
+        }
+
+        private static bool Enabled
+        {
+            get { return RespawnManager.CoreRespawnAvailable && (TD.IsHost ? Plugin.KeepInventory.Value : NetworkSync.HostKeepInventory); }
+        }
+
+        private static void Prefix(PlayerStatus __instance, out Saved __state)
+        {
+            __state = null;
+            InventoryUI ui = InventoryUI.Instance;
+            if (!Enabled || ui == null || ui.allCells == null) return;
+            Saved s = new Saved { Cells = new InventoryItem[ui.allCells.Length], Mouse = ui.currentMouseItem, Armor = new int[__instance.armor.Length] };
+            for (int i = 0; i < s.Armor.Length; i++) s.Armor[i] = __instance.armor[i] != null ? __instance.armor[i].id : -1;
+            for (int i = 0; i < s.Cells.Length; i++)
+            {
+                if (ui.allCells[i] == null) continue;
+                s.Cells[i] = ui.allCells[i].currentItem;
+                ui.allCells[i].currentItem = null;
+            }
+            ui.currentMouseItem = null;
+            __state = s;
+        }
+
+        // a finalizer also runs when the original throws, so items can never be lost
+        private static void Finalizer(PlayerStatus __instance, Saved __state)
+        {
+            if (__state == null) return;
+            InventoryUI ui = InventoryUI.Instance;
+            for (int i = 0; i < __state.Cells.Length; i++)
+            {
+                if (ui.allCells[i] == null) continue;
+                ui.allCells[i].currentItem = __state.Cells[i];
+                ui.allCells[i].UpdateCell();
+            }
+            try
+            {
+                for (int i = 0; i < __state.Armor.Length; i++) if (__state.Armor[i] >= 0) __instance.UpdateArmor(i, __state.Armor[i]);
+                if (__state.Mouse != null)
+                {
+                    int left = ui.AddItemToInventory(__state.Mouse);
+                    if (left > 0) ClientSend.DropItem(__state.Mouse.id, left);
+                }
+                if (Hotbar.Instance != null) Hotbar.Instance.UpdateHotbar();
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("Keep inventory: " + e.Message);
+            }
+        }
+    }
+
     /// <summary>Local death camera: pull back and up over the corpse instead of vanilla death/spectate camera.</summary>
     [HarmonyPatch(typeof(MoveCamera), "LateUpdate")]
     internal static class Patch_MoveCameraLateUpdate

@@ -582,7 +582,9 @@ namespace MuckTD
             GUILayout.Label("WAVES", headerStyle);
             if (TD.IsHost)
             {
-                if (GUILayout.Button("Skip Day / Call Next Wave [" + Plugin.KeySkipWave.Value + "]", buttonStyle, GUILayout.Width(300f * s))) WaveManager.Instance.ServerSkip();
+                GUI.enabled = !WaveManager.Instance.WaveActive;
+                if (GUILayout.Button("Call Next Wave [" + Plugin.KeySkipWave.Value + "]", buttonStyle, GUILayout.Width(300f * s))) WaveManager.Instance.ServerSkip();
+                GUI.enabled = true;
             }
             else GUILayout.Label("Only the host can call the next wave.", smallStyle);
             string tonight = WaveManager.Instance.TonightSpike;
