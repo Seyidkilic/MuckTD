@@ -70,6 +70,24 @@ namespace MuckTD
             lastAppliedSpeed = -1f;
         }
 
+        /// <summary>Re-read the walking speed after a creature changed it.</summary>
+        public void ResetBaseSpeed()
+        {
+            baseSpeed = mob != null && mob.agent != null ? mob.agent.speed : -1f;
+            lastAppliedSpeed = -1f;
+        }
+
+        private CreatureDef CreatureDef
+        {
+            get
+            {
+                if (creature == null) creature = GetComponent<Creature>();
+                return creature != null ? creature.Def : null;
+            }
+        }
+
+        private Creature creature;
+
         public void ApplyStatus(float slowMult, float slowDuration, float freezeDuration)
         {
             float now = Time.time;
@@ -169,7 +187,8 @@ namespace MuckTD
 
             // 1) players close by pull aggro (vanilla-like behaviour)
             PlayerManager bestPlayer = null;
-            float best = Plugin.PlayerAggroRange.Value;
+            CreatureDef cd = CreatureDef;
+            float best = cd != null && cd.IgnoresPlayers ? 0f : Plugin.PlayerAggroRange.Value;
             foreach (PlayerManager pm in GameManager.players.Values)
             {
                 if (pm == null || pm.dead) continue;
@@ -189,7 +208,7 @@ namespace MuckTD
             }
 
             // 2) towers in the path, 3) the Core
-            TowerEntity tower = TowerManager.Instance != null ? TowerManager.Instance.NearestActiveTower(p, Plugin.TowerAggroRange.Value) : null;
+            TowerEntity tower = TowerManager.Instance != null ? TowerManager.Instance.NearestActiveTower(p, cd != null && cd.TowerAggro >= 0f ? cd.TowerAggro : Plugin.TowerAggroRange.Value) : null;
             int code;
             if (tower != null)
             {
@@ -291,6 +310,7 @@ namespace MuckTD
             // Fallback: some mob types never satisfy the vanilla attack-angle check against a static
             // structure; if a mob is in contact and idle for a while, force a melee swing.
             if (Frozen || mob.IsAttacking() || mob.attackAnimations == null) return;
+            if (CreatureDef != null && CreatureDef.NoMelee) return;
             int melee = mob.attackAnimations.Length - mob.nRangedAttacks;
             if (melee <= 0) return;
             float surfaceDist = Mathf.Max(0f, TD.DistXZ(transform.position, structPos) - structRadius);
@@ -349,7 +369,8 @@ namespace MuckTD
             float dayMult = 1f;
             try { dayMult = GameManager.instance.MobDamageMultiplier(); } catch { }
             float boss = mob.mobType.boss ? 1.5f : 1f;
-            float d = baseDmg * dayMult * mob.multiplier * boss * WaveDamageMult * Plugin.MobStructureDamageMultiplier.Value;
+            float own = CreatureDef != null ? CreatureDef.StructureDamage : 1f;
+            float d = baseDmg * dayMult * mob.multiplier * boss * own * WaveDamageMult * Plugin.MobStructureDamageMultiplier.Value;
             return Mathf.Max(1, Mathf.RoundToInt(d));
         }
 

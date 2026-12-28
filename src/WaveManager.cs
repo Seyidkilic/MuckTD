@@ -52,6 +52,7 @@ namespace MuckTD
             public float HpMult;
             public float SpeedMult;
             public float DamageMult;
+            public CreatureKind Kind;
         }
 
         private class WavePlan
@@ -243,7 +244,19 @@ namespace MuckTD
                 }
             }
             catch { }
+            Announce(day);
             Plugin.Log.LogInfo("Wave day " + day + " spike='" + plan.Spike + "' count=" + queue.Count + " lanes=" + lanes.Count);
+        }
+
+        /// <summary>Tells everyone which new creature or boss tonight brings.</summary>
+        private void Announce(int day)
+        {
+            if (!Plugin.NewCreatures.Value) return;
+            CreatureDef def = Creatures.BossOf(day) ?? Creatures.All.FirstOrDefault(d => !d.Boss && d.FromDay == day && Creatures.BaseType(d) != null);
+            if (def == null) return;
+            string msg = (def.Boss ? "BOSS: " : "NEW ENEMY: ") + def.Name.ToUpperInvariant() + " - " + def.Intro;
+            UIManager.ShowAlert(msg, def.Accent, 7f, def.Boss);
+            NetworkSync.SendAlert(def.Boss ? 3 : 0, msg);
         }
 
         public static string SpikeName(int day)
@@ -318,14 +331,18 @@ namespace MuckTD
                 bool isElite = UnityEngine.Random.value < elite;
                 entries.Add(new SpawnEntry { Type = t, Elite = isElite, HpMult = hpMult, SpeedMult = speed, DamageMult = dmgMult });
             }
-            if (bosses > 0 && bossPool.Count > 0)
+            if (Plugin.NewCreatures.Value) AddCreatures(entries, day, hpMult, speed, dmgMult, elite);
+            CreatureDef ownBoss = Plugin.NewCreatures.Value ? Creatures.BossOf(day) : null;
+            if (bosses > 0 && (bossPool.Count > 0 || ownBoss != null))
             {
                 plan.HasBoss = true;
                 float bossPlayers = 0.85f + 0.15f * players;
                 for (int b = 0; b < bosses; b++)
                 {
-                    MobType bt = bossPool[UnityEngine.Random.Range(0, bossPool.Count)];
-                    var be = new SpawnEntry { Type = bt, Boss = true, HpMult = bossHp * bossPlayers * (1f + 0.02f * L), SpeedMult = Mathf.Min(speed, 1.15f), DamageMult = dmgMult };
+                    // the milestone boss comes first, extra bosses are base game ones
+                    CreatureDef own = b == 0 || bossPool.Count == 0 ? ownBoss : null;
+                    MobType bt = own != null ? Creatures.BaseType(own) : bossPool[UnityEngine.Random.Range(0, bossPool.Count)];
+                    var be = new SpawnEntry { Type = bt, Kind = own != null ? own.Kind : CreatureKind.None, Boss = true, HpMult = bossHp * bossPlayers * (1f + 0.02f * L), SpeedMult = Mathf.Min(speed, 1.15f), DamageMult = dmgMult };
                     // bosses arrive after ~60% of the wave, spread out
                     int at = Mathf.Clamp(Mathf.RoundToInt(entries.Count * (0.6f + 0.35f * b / Mathf.Max(1, bosses))), 0, entries.Count);
                     entries.Insert(at, be);
@@ -334,6 +351,27 @@ namespace MuckTD
             foreach (SpawnEntry e in entries) queue.Enqueue(e);
 
             BuildLanes(day);
+        }
+
+        /// <summary>Replaces part of the wave with the creatures unlocked so far. A creature's first night always has some.</summary>
+        private static void AddCreatures(List<SpawnEntry> entries, int day, float hp, float speed, float dmg, float elite)
+        {
+            int total = entries.Count, slot = 0;
+            foreach (CreatureDef d in Creatures.Unlocked(day))
+            {
+                int n = Mathf.Clamp(Mathf.RoundToInt(total * d.Share * UnityEngine.Random.Range(0.8f, 1.2f)), day == d.FromDay ? 2 : 1, d.Cap + day / 5);
+                for (int i = 0; i < n && slot < total * 0.7f; i++, slot++)
+                {
+                    entries[slot] = new SpawnEntry { Type = Creatures.BaseType(d), Kind = d.Kind, Elite = UnityEngine.Random.value < elite * 0.6f, HpMult = hp, SpeedMult = speed, DamageMult = dmg };
+                }
+            }
+            for (int i = entries.Count - 1; i > 0; i--)
+            {
+                int j = UnityEngine.Random.Range(0, i + 1);
+                SpawnEntry t = entries[i];
+                entries[i] = entries[j];
+                entries[j] = t;
+            }
         }
 
         private static float PrefabHp(MobType t)
@@ -485,6 +523,33 @@ namespace MuckTD
                 pos = CoreManager.Instance.Position + new Vector3(j.x, 5f, j.y);
             }
 
+            SpawnAt(e, pos);
+        }
+
+        public bool IsAliveWaveMob(int id)
+        {
+            return aliveWave.Contains(id);
+        }
+
+        /// <summary>Host: reinforcements called by a creature. They count towards clearing the wave.</summary>
+        public void ServerSummon(CreatureKind kind, int count, Vector3 around, float spread)
+        {
+            CreatureDef d = Creatures.Get(kind);
+            MobType type = Creatures.BaseType(d);
+            if (!TD.IsHost || type == null || !WaveActive) return;
+            int L = WaveDay + 1;
+            for (int i = 0; i < count && aliveWave.Count < Plugin.MaxAliveWaveMobs.Value + 20; i++)
+            {
+                Vector2 r = UnityEngine.Random.insideUnitCircle * spread;
+                Vector3 p = Creature.Ground(around + new Vector3(r.x, 0f, r.y));
+                NavMeshHit nh;
+                if (NavMesh.SamplePosition(p, out nh, 6f, NavMesh.AllAreas)) p = nh.position;
+                SpawnAt(new SpawnEntry { Type = type, Kind = kind, HpMult = 1f + 0.03f * L, SpeedMult = Mathf.Min(1.25f, 1f + 0.01f * L), DamageMult = 1f }, p);
+            }
+        }
+
+        private void SpawnAt(SpawnEntry e, Vector3 pos)
+        {
             float multiplier = e.Elite ? 1.5f : 1f;
             int id = MobManager.Instance.GetNextId();
             try
@@ -501,8 +566,9 @@ namespace MuckTD
             {
                 TDMob td = TDMob.GetOrAdd(m);
                 td.InitWave(e.SpeedMult, e.DamageMult, e.Elite);
+                if (e.Kind != CreatureKind.None) Creature.Apply(m, e.Kind);
                 aliveWave.Add(id);
-                NetworkSync.SendMobTag(id, e.SpeedMult, e.DamageMult, e.Elite);
+                NetworkSync.SendMobTag(id, e.SpeedMult, e.DamageMult, e.Elite, e.Kind);
             }
         }
 

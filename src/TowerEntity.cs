@@ -21,6 +21,8 @@ namespace MuckTD
         public float AmpRate;
 
         private float cooldown;
+        private float hexedUntil;
+        private GameObject hexFx;
         private int pulseCount;
         private Transform visual;
         private Transform head;
@@ -93,7 +95,35 @@ namespace MuckTD
                 ampTimer = 1f;
                 RecomputeAmp();
             }
-            if (TD.IsHost && TD.Active && TD.Playing && !Disabled) ServerTick();
+            if (hexFx != null)
+            {
+                hexFx.transform.Rotate(0f, 140f * Time.deltaTime, 0f);
+                if (!Hexed) { Destroy(hexFx); hexFx = null; }
+            }
+            if (TD.IsHost && TD.Active && TD.Playing && !Disabled && !Hexed) ServerTick();
+        }
+
+        /// <summary>Cursed or frozen by a creature: stands idle until it wears off.</summary>
+        public bool Hexed
+        {
+            get { return Time.time < hexedUntil; }
+        }
+
+        public void Hex(float seconds, bool ice)
+        {
+            hexedUntil = Mathf.Max(hexedUntil, Time.time + seconds);
+            if (hexFx != null) Destroy(hexFx);
+            hexFx = new GameObject("Hex");
+            hexFx.transform.SetParent(transform, false);
+            Color c = ice ? new Color(0.55f, 0.92f, 1f) : new Color(0.75f, 0.3f, 1f);
+            Fx.Prim(ice ? PrimitiveType.Cube : PrimitiveType.Sphere, hexFx.transform, Vector3.up * 2.2f, new Vector3(3f, 4.6f, 3f), Fx.AlphaMat(new Color(c.r, c.g, c.b, 0.28f)));
+            for (int i = 0; i < 4; i++)
+            {
+                Quaternion q = Quaternion.Euler(0f, i * 90f, 0f);
+                GameObject shard = Fx.Prim(PrimitiveType.Cube, hexFx.transform, q * new Vector3(2f, 2.4f + 0.5f * (i % 2), 0f), new Vector3(0.3f, 0.75f, 0.3f), Fx.Mat(c, 0.5f));
+                shard.transform.localRotation = q * Quaternion.Euler(35f, 0f, 35f);
+            }
+            Fx.Sparks(transform.position + Vector3.up * 2.5f, c, 16, 5f, 0.22f);
         }
 
         private void RecomputeAmp()
@@ -103,7 +133,7 @@ namespace MuckTD
             if (Type == TowerType.Amplifier || TowerManager.Instance == null) return;
             foreach (TowerEntity t in TowerManager.Instance.Towers.Values)
             {
-                if (t == null || t == this || t.Type != TowerType.Amplifier || t.Disabled) continue;
+                if (t == null || t == this || t.Type != TowerType.Amplifier || t.Disabled || t.Hexed) continue;
                 if (Vector3.Distance(t.transform.position, transform.position) > t.Range) continue;
                 AmpDamage = Mathf.Max(AmpDamage, TowerDefs.AmpDamage[t.Tier]);
                 AmpRate = Mathf.Max(AmpRate, TowerDefs.AmpRate[t.Tier]);
@@ -373,7 +403,7 @@ namespace MuckTD
         private void AnimateVisual()
         {
             if (visual == null) return;
-            if (head != null && !Disabled)
+            if (head != null && !Disabled && !Hexed)
             {
                 Quaternion want = Quaternion.LookRotation(aimDir, Vector3.up);
                 head.rotation = Quaternion.Slerp(head.rotation, want, Time.deltaTime * 10f);

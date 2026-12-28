@@ -14,7 +14,7 @@ namespace MuckTD
     {
         public const string Guid = "com.mucktd.towerdefense";
         public const string Name = "MuckTD";
-        public const string Version = "1.0.0";
+        public const string Version = "1.1.0";
 
         internal static ManualLogSource Log;
         internal static Harmony Harmony;
@@ -42,6 +42,7 @@ namespace MuckTD
         internal static ConfigEntry<float> RespawnSeconds;
         internal static ConfigEntry<bool> KeepInventory;
         // Waves
+        internal static ConfigEntry<bool> NewCreatures;
         internal static ConfigEntry<float> WaveSizeMultiplier;
         internal static ConfigEntry<int> MaxAliveWaveMobs;
         internal static ConfigEntry<float> SpawnRadius;
@@ -60,6 +61,8 @@ namespace MuckTD
 
             Harmony = new Harmony(Guid);
             PatchSafely();
+
+            Models.Load();
 
             Root = new GameObject("MuckTD_Root");
             DontDestroyOnLoad(Root);
@@ -101,7 +104,7 @@ namespace MuckTD
 
             KeyTogglePanel = Config.Bind("Keys", "TogglePanel", KeyCode.T, "Open/close the tower build/upgrade panel.");
             KeyPlaceCore = Config.Bind("Keys", "PlaceCore", KeyCode.F6, "HOST: place/reset the Ancient Core at your position.");
-            KeySkipWave = Config.Bind("Keys", "SkipWave", KeyCode.F7, "HOST: Skip Day / Call Next Wave.");
+            KeySkipWave = Config.Bind("Keys", "SkipWave", KeyCode.F7, "HOST: call the next wave early (only when no wave is running).");
 
             CoreBaseHp = Config.Bind("Core", "CoreBaseHp", 2500, "Core max HP on day 0 (single player).");
             CoreHpPerDay = Config.Bind("Core", "CoreHpPerDay", 250, "Linear Core max HP growth per day. Mob damage grows ~polynomially, so the Core becomes fragile late.");
@@ -114,6 +117,7 @@ namespace MuckTD
             RespawnSeconds = Config.Bind("Respawn", "RespawnSeconds", 5f, "Seconds of death camera before respawning at the Core (minimum 1).");
             KeepInventory = Config.Bind("Respawn", "KeepInventory", true, "Players who respawn at the Core keep their items and armor. The HOST's setting applies to everyone. false = items drop where they died, as in the base game.");
 
+            NewCreatures = Config.Bind("Waves", "NewCreatures", true, "HOST: MuckTD's own creatures and milestone bosses join the waves. false = only the base game's mobs.");
             WaveSizeMultiplier = Config.Bind("Waves", "WaveSizeMultiplier", 1f, "Global multiplier on wave mob counts.");
             MaxAliveWaveMobs = Config.Bind("Waves", "MaxAliveWaveMobs", 70, "Cap of simultaneously alive wave mobs (performance). Extra mobs queue up.");
             SpawnRadius = Config.Bind("Waves", "SpawnRadius", 85f, "Distance from the Core where wave lanes spawn.");
@@ -232,6 +236,7 @@ namespace MuckTD
                 if (RespawnManager.Instance != null) RespawnManager.Instance.ResetState();
                 NetworkSync.ResetState();
                 Items.ClearCache();
+                Creatures.ResetState();
                 Fx.ClearCaches();
                 Plugin.Log.LogInfo("Session reset (" + why + ")");
             }

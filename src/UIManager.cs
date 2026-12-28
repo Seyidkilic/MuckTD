@@ -280,11 +280,11 @@ namespace MuckTD
 
             boxStyle = new GUIStyle(GUI.skin.box) { padding = new RectOffset(10, 10, 8, 8) };
             boxStyle.normal.background = bg;
-            titleStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(15 * scale), fontStyle = FontStyle.Bold, richText = true };
+            titleStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(15 * scale), fontStyle = FontStyle.Bold, richText = true, clipping = TextClipping.Overflow };
             titleStyle.normal.textColor = new Color(0.85f, 0.95f, 1f);
             headerStyle = new GUIStyle(titleStyle) { fontSize = Mathf.RoundToInt(13 * scale) };
             headerStyle.normal.textColor = new Color(1f, 0.82f, 0.45f);
-            textStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(13 * scale), richText = true, wordWrap = true };
+            textStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(13 * scale), richText = true, wordWrap = true, clipping = TextClipping.Overflow };
             textStyle.normal.textColor = Color.white;
             smallStyle = new GUIStyle(textStyle) { fontSize = Mathf.RoundToInt(11 * scale) };
             smallStyle.normal.textColor = new Color(0.78f, 0.8f, 0.85f);
@@ -324,6 +324,17 @@ namespace MuckTD
             GUI.color = old;
         }
 
+        private readonly Vector3[] corners = new Vector3[4];
+
+        /// <summary>Distance from the top of the screen to the lower edge of the game's boss bar; 0 while no boss is shown.</summary>
+        private float BossBarBottom()
+        {
+            BossUI boss = BossUI.Instance;
+            if (boss == null || boss.currentBoss == null || boss.hpBar == null || !boss.layout.gameObject.activeInHierarchy) return 0f;
+            boss.hpBar.rectTransform.GetWorldCorners(corners);
+            return Mathf.Clamp(Screen.height - corners[0].y, 0f, Screen.height * 0.25f);
+        }
+
         private void DrawHud()
         {
             CoreManager core = CoreManager.Instance;
@@ -331,7 +342,7 @@ namespace MuckTD
             float s = stylesScale;
             float w = 480f * s;
             float x = (Screen.width - w) * 0.5f;
-            float y = 8f * s;
+            float y = Mathf.Max(8f * s, BossBarBottom() + 6f * s);
             float lineH = 20f * s;
 
             List<string> extra = new List<string>();

@@ -189,6 +189,96 @@ namespace MuckTD
             r.color = c;
         }
 
+        /// <summary>Glowing low-poly splinters flying apart.</summary>
+        public static void Sparks(Vector3 pos, Color c, int count, float speed, float size)
+        {
+            GameObject go = new GameObject("TDSparks");
+            go.SetActive(false);
+            go.transform.position = pos;
+            ParticleSystem ps = go.AddComponent<ParticleSystem>();
+            ParticleSystem.MainModule main = ps.main;
+            main.loop = false;
+            main.duration = 1f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.9f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(speed * 0.4f, speed);
+            main.startSize = new ParticleSystem.MinMaxCurve(size * 0.5f, size);
+            main.startRotation3D = true;
+            main.startRotationX = main.startRotationY = main.startRotationZ = new ParticleSystem.MinMaxCurve(0f, 6.28f);
+            main.gravityModifier = 1.6f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.stopAction = ParticleSystemStopAction.Destroy;
+            ParticleSystem.EmissionModule emission = ps.emission;
+            emission.rateOverTime = 0f;
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)count) });
+            ParticleSystem.ShapeModule shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.4f;
+            ParticleSystem.SizeOverLifetimeModule shrink = ps.sizeOverLifetime;
+            shrink.enabled = true;
+            shrink.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0f));
+            ParticleSystemRenderer r = go.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Mesh;
+            r.mesh = CubeMesh();
+            r.sharedMaterial = Mat(c, 1.6f);
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            go.SetActive(true);
+            ps.Play();
+        }
+
+        private static Mesh cubeMesh;
+
+        private static Mesh CubeMesh()
+        {
+            if (cubeMesh == null)
+            {
+                GameObject g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                cubeMesh = g.GetComponent<MeshFilter>().sharedMesh;
+                Object.Destroy(g);
+            }
+            return cubeMesh;
+        }
+
+        /// <summary>Ring on the ground that closes in until an area attack lands.</summary>
+        public static void Warning(Vector3 center, float radius, Color c, float seconds)
+        {
+            LineRenderer edge = NewLine(null, 48, 0.35f, c);
+            SetCircle(edge, center, radius, true);
+            Object.Destroy(edge.gameObject, seconds);
+            LineRenderer lr = NewLine(null, 40, 0.25f, c);
+            FxRunner r = lr.gameObject.AddComponent<FxRunner>();
+            r.kind = FxRunner.Kind.Closing;
+            r.life = seconds;
+            r.color = c;
+            r.line = lr;
+            r.center = center;
+            r.radius = radius;
+        }
+
+        /// <summary>Rock falling from the sky, arriving after the given time.</summary>
+        public static void Meteor(Vector3 target, Color c, float seconds)
+        {
+            GameObject go = Prim(PrimitiveType.Sphere, null, target + new Vector3(14f, 60f, 6f), Vector3.one * 2.2f, Mat(new Color(0.25f, 0.12f, 0.08f)));
+            Prim(PrimitiveType.Cube, go.transform, Vector3.zero, Vector3.one * 0.78f, Mat(c, 3f)).transform.localRotation = Quaternion.Euler(35f, 20f, 45f);
+            FxRunner r = go.AddComponent<FxRunner>();
+            r.kind = FxRunner.Kind.Fall;
+            r.life = seconds;
+            r.from = go.transform.position;
+            r.to = target;
+            r.color = c;
+        }
+
+        /// <summary>Root or ice spike shooting out of the ground.</summary>
+        public static void Spike(Vector3 pos, Color c, float height, float seconds)
+        {
+            GameObject go = Prim(PrimitiveType.Cube, null, pos, new Vector3(0.7f, height, 0.7f), Mat(c, 0.7f));
+            go.transform.rotation = Quaternion.Euler(Random.Range(-22f, 22f), Random.Range(0f, 360f), Random.Range(-22f, 22f));
+            FxRunner r = go.AddComponent<FxRunner>();
+            r.kind = FxRunner.Kind.Spike;
+            r.life = seconds;
+            r.center = pos;
+            r.radius = height;
+        }
+
         public static void Lob(Vector3 from, Vector3 to, Color c, float time, float burstRadius)
         {
             GameObject go = Prim(PrimitiveType.Sphere, null, from, Vector3.one * 0.55f, Mat(c, 1.5f));
@@ -212,7 +302,7 @@ namespace MuckTD
 
     internal class FxRunner : MonoBehaviour
     {
-        public enum Kind { FadeLine, Ring, Burst, Lob }
+        public enum Kind { FadeLine, Ring, Burst, Lob, Closing, Fall, Spike }
 
         public Kind kind;
         public float life = 0.2f;
@@ -246,6 +336,24 @@ namespace MuckTD
                     line.startColor = c;
                     line.endColor = c;
                     Fx.SetCircle(line, center, Mathf.Lerp(0.5f, radius, Mathf.Sqrt(k)), false);
+                    break;
+                }
+                case Kind.Closing:
+                {
+                    Fx.SetCircle(line, center, Mathf.Max(0.2f, radius * (1f - k)), true);
+                    break;
+                }
+                case Kind.Fall:
+                {
+                    transform.position = Vector3.Lerp(from, to, k * k);
+                    transform.Rotate(260f * Time.deltaTime, 90f * Time.deltaTime, 0f);
+                    break;
+                }
+                case Kind.Spike:
+                {
+                    float up = k < 0.15f ? k / 0.15f : 1f - Mathf.Clamp01((k - 0.6f) / 0.4f);
+                    transform.localScale = new Vector3(0.7f * up, radius, 0.7f * up);
+                    transform.position = center + transform.up * (radius * (up - 0.6f) * 0.8f);
                     break;
                 }
                 case Kind.Burst:

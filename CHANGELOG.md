@@ -1,0 +1,20 @@
+# Changelog
+
+## 1.1.0
+All players in a lobby need this version; it does not work together with 1.0.0.
+
+**New**
+- Five creatures with their own models, animations and abilities: Ember Mite, Gloop, Siege Beetle, Moss Shaman and Hex Wraith. They join the waves one after another from day 2 on.
+- Four milestone bosses: Grove Titan (day 5), Frost Matriarch (day 10), Forge Tyrant (day 15) and Void Herald (day 20). They return in the same order every five days after that.
+- New effects: attack warnings on the ground, meteors, shockwaves, frozen and cursed towers.
+- You keep your items and armor when you respawn at the Core. The host can switch this off (`Respawn / KeepInventory`).
+- The new creatures can be switched off by the host (`Waves / NewCreatures`).
+
+**Fixed**
+- Calling the next wave while one was still running skipped a day. It now only works between waves.
+- When the Core's shield broke during the day, the wave of the coming night was skipped.
+- Two players upgrading the same tower at the same moment could get a tier for the price of a cheaper one.
+- The Core panel covered the name of a boss.
+
+## 1.0.0
+- First version: Ancient Core, eight towers with five tiers, nightly waves, respawning at the Core.

@@ -27,6 +27,7 @@ namespace MuckTD
         private const int S_MobTarget = 32109;
         private const int S_TowerList = 32110;
         private const int S_Respawn = 32111;
+        private const int S_Ability = 32112;
         private const int C_RespawnRequest = 32152;
         // client -> server
         private const int C_Request = 32150;
@@ -49,6 +50,7 @@ namespace MuckTD
             public float Speed;
             public float Damage;
             public bool Elite;
+            public CreatureKind Kind;
         }
 
         public static void ResetState()
@@ -106,6 +108,7 @@ namespace MuckTD
             h[S_MobTarget] = p => Safe("MobTarget", () => OnMobTarget(p));
             h[S_TowerList] = p => Safe("TowerList", () => OnTowerList(p));
             h[S_Respawn] = p => Safe("Respawn", () => OnRespawn(p));
+            h[S_Ability] = p => Safe("Ability", () => OnAbility(p));
         }
 
         public static void RegisterServer()
@@ -318,7 +321,7 @@ namespace MuckTD
             }
         }
 
-        public static void SendMobTag(int mobId, float speed, float damage, bool elite)
+        public static void SendMobTag(int mobId, float speed, float damage, bool elite, CreatureKind kind)
         {
             if (!TD.IsHost || !HasRemoteClients) return;
             using (Packet p = new Packet(S_MobTag))
@@ -327,8 +330,44 @@ namespace MuckTD
                 p.Write(speed);
                 p.Write(damage);
                 p.Write(elite);
+                p.Write((int)kind);
                 ToClients(p);
             }
+        }
+
+        /// <summary>Host: play a creature ability here and on every client.</summary>
+        public static void Ability(int mobId, AbilityFx fx, Vector3 pos, float value, int extra)
+        {
+            if (!TD.IsHost) return;
+            if (HasRemoteClients)
+            {
+                using (Packet p = new Packet(S_Ability))
+                {
+                    p.Write(mobId);
+                    p.Write((int)fx);
+                    p.Write(pos);
+                    p.Write(value);
+                    p.Write(extra);
+                    ToClients(p);
+                }
+            }
+            Safe("Ability", () => Creature.PlayAbility(mobId, fx, pos, value, extra));
+        }
+
+        private static void OnAbility(Packet p)
+        {
+            if (TD.IsHost) return;
+            int mobId = p.ReadInt();
+            AbilityFx fx = (AbilityFx)p.ReadInt();
+            Vector3 pos = p.ReadVector3();
+            float value = p.ReadFloat();
+            Creature.PlayAbility(mobId, fx, pos, value, p.ReadInt());
+        }
+
+        private static void ApplyTag(Mob m, TagInfo info)
+        {
+            TDMob.GetOrAdd(m).InitWave(info.Speed, info.Damage, info.Elite);
+            if (info.Kind != CreatureKind.None) Creature.Apply(m, info.Kind);
         }
 
         public static void SendMobStatus(List<int> ids, float slowMult, float slowDur, float freezeDur)
@@ -574,11 +613,11 @@ namespace MuckTD
         {
             if (TD.IsHost) return;
             int id = p.ReadInt();
-            TagInfo info = new TagInfo { Speed = p.ReadFloat(), Damage = p.ReadFloat(), Elite = p.ReadBool() };
+            TagInfo info = new TagInfo { Speed = p.ReadFloat(), Damage = p.ReadFloat(), Elite = p.ReadBool(), Kind = (CreatureKind)p.ReadInt() };
             Mob m;
             if (MobManager.Instance != null && MobManager.Instance.mobs.TryGetValue(id, out m) && m != null)
             {
-                TDMob.GetOrAdd(m).InitWave(info.Speed, info.Damage, info.Elite);
+                ApplyTag(m, info);
             }
             else
             {
@@ -595,7 +634,7 @@ namespace MuckTD
             Mob m;
             if (MobManager.Instance != null && MobManager.Instance.mobs.TryGetValue(mobId, out m) && m != null)
             {
-                TDMob.GetOrAdd(m).InitWave(info.Speed, info.Damage, info.Elite);
+                ApplyTag(m, info);
             }
         }
 
