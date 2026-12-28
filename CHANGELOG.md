@@ -11,6 +11,7 @@ All players in a lobby need this version; it does not work together with 1.2.0.
 
 **Better**
 - Balance: the Archer Guard does a quarter more damage. The Marksman shoots a little slower and not quite as far; it did most of the work of every defense by itself.
+- The rushes on day 4 and 6 are smaller. They needed as many towers as the boss between them, or more.
 - The Mortar Cannon aims at where its target will be instead of where it was.
 
 **Fixed**

@@ -303,7 +303,8 @@ namespace MuckTD
             float bossHp = 1f;
             int preferFast = 0, preferHeavy = 0; // 0 = none, else weight %
 
-            if (day == 4 || day == 6) { count *= 1.6f; interval *= 0.5f; speed *= 1.15f; }
+            // more than this and the rush nights need more towers than the boss between them
+            if (day == 4 || day == 6) { count *= 1.3f; interval *= 0.7f; speed *= 1.15f; }
             if (day == 8) { count *= 1.4f; bosses += 1; bossHp = 0.6f; elite += 0.15f; }
             if (day == 12) { count *= 2.2f; preferFast = 70; speed *= 1.35f; hpMult *= 0.75f; interval *= 0.4f; group += 1; }
             if (day == 16) { count *= 0.9f; preferHeavy = 70; hpMult *= 1.8f; elite += 0.2f; }
